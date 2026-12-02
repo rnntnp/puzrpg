@@ -186,3 +186,7 @@ Runtime types:
 - 2026-11-14: Stage 63 retains previously observed visual contacts by actual convex-shape distance (0.5px release gap), independently of transient native reports. No time-based sticking or physical changes; stage 62 untouched. Scoped syntax checks and 13 geometry-only analytical cases passed; visible stability needs user replay.
 
 - 2026-11-17: Stage 62 added to the explicit release_web catalog (campaign 1–5 plus 62). Published on existing GitHub Pages; browser verified menu 6/6, stage entry, cutout player and upward ball launch with no new console errors. Full gameplay/mobile performance remain NEEDS_PLAYTEST. Deployment: WEB_DEPLOYMENT.md.
+
+- 070. 호박빛 벌집 — 신규 창벌·풍뎅이, 5웨이브, 9종 증강 후보, 강화 빙결 보스. [기획과 배치](mechanics/070_amber_hive.md). NEEDS_PLAYTEST.
+- 071. 물에 잠긴 종루 — 교차 공격과 빙결 보스. [웨이브 구성](mechanics/071_drowned_belfry.md). NEEDS_PLAYTEST.
+- 072. 반딧갓 온실 — 동시 공격과 후열 회복. [웨이브 구성](mechanics/072_glowcap_house.md). NEEDS_PLAYTEST.

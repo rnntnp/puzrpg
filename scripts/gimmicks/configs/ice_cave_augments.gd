@@ -10,6 +10,8 @@ const PREREQUISITES := {Card.EVOLUTION_2: Card.EVOLUTION_1, Card.EVOLUTION_3: Ca
 	Card.COMBO_3: Card.COMBO_2, Card.COMBO_4: Card.COMBO_3, Card.REVENGE_2: Card.REVENGE_1,
 	Card.SACRIFICE: Card.RESOLVE}
 
+## Empty uses the complete deck. Values correspond to Card.
+@export var card_pool := PackedInt32Array()
 @export var damage_reduction := 2
 @export var heal_per_merge := 1
 @export_range(0.0, 1.0, 0.01) var satellite_launch_delay := 0.12
@@ -56,6 +58,8 @@ func offer(owned: Array[int], saturation: float) -> Array[int]:
 	var advanced: Array[int] = []
 	var offered: Array[int] = []
 	for card in range(NAMES.size()):
+		if not card_pool.is_empty() and not card_pool.has(card):
+			continue
 		if owned.has(card) or (card == Card.CLEANUP and saturation < cleanup_threshold):
 			continue
 		if not PREREQUISITES.has(card):

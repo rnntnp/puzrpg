@@ -1,0 +1,172 @@
+[gd_resource type="Resource" script_class="LevelData" load_steps=36 format=3]
+
+[ext_resource type="Script" path="res://scripts/level_data.gd" id="1"]
+[ext_resource type="Resource" path="res://resources/characters/blue_fighter.tres" id="2"]
+[ext_resource type="Script" path="res://scripts/character_data.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/test_gimmick_data.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/gimmicks/handlers/ice_cave_handler.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/gimmicks/configs/ice_cave_config.gd" id="6"]
+[ext_resource type="Script" path="res://scripts/gimmicks/configs/formation_slot.gd" id="7"]
+[ext_resource type="Script" path="res://scripts/gimmicks/configs/formation_wave.gd" id="8"]
+[ext_resource type="Script" path="res://scripts/gimmicks/configs/normal_monster_slot.gd" id="9"]
+[ext_resource type="Resource" path="res://resources/characters/pearl_skipper.tres" id="13"]
+[ext_resource type="Resource" path="res://resources/characters/bronze_bell_crab.tres" id="14"]
+[ext_resource type="Resource" path="res://resources/characters/frost_bell_turtle.tres" id="18"]
+[ext_resource type="Resource" path="res://resources/levels/test_pond_formation.tres" id="19"]
+[ext_resource type="Resource" path="res://resources/levels/test_ice_boss_experiment.tres" id="20"]
+[ext_resource type="Resource" path="res://resources/visuals/pond_surface_rendering_settings_62.tres" id="21"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/stage_03_crystal_dungeon_flat_purple.png" id="22"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/stage_03_crystal_dungeon_flat_purple_top.png" id="23"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/stage_03_crystal_dungeon_flat_purple_middle.png" id="24"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/stage_03_crystal_dungeon_flat_purple_bottom.png" id="25"]
+[ext_resource type="Texture2D" path="res://assets/effects/generated/status_ice_simple.png" id="26"]
+
+[ext_resource type="Script" path="res://scripts/gimmicks/configs/ice_cave_augments.gd" id="27"]
+
+[sub_resource type="Resource" id="FirstSkipper"]
+script = ExtResource("9")
+character = ExtResource("13")
+health = 70
+attack = 4
+column = 0
+initial_attack_counter = 2
+repeat_attack_counter = 4
+lunge_width_ratio = 0.24
+lunge_seconds = 0.08
+return_seconds = 0.13
+windup_seconds = 0.06
+windup_degrees = 5.0
+strike_degrees = 4.0
+
+[sub_resource type="Resource" id="FirstCrab"]
+script = ExtResource("9")
+character = ExtResource("14")
+health = 110
+attack = 9
+column = 0
+initial_attack_counter = 4
+repeat_attack_counter = 5
+lunge_width_ratio = 0.38
+lunge_seconds = 0.16
+return_seconds = 0.25
+windup_seconds = 0.28
+windup_degrees = 18.0
+strike_degrees = 14.0
+
+[sub_resource type="Resource" id="LeadSkipper"]
+script = ExtResource("9")
+character = ExtResource("13")
+health = 86
+attack = 5
+column = 0
+initial_attack_counter = 2
+repeat_attack_counter = 4
+lunge_width_ratio = 0.24
+lunge_seconds = 0.08
+return_seconds = 0.13
+windup_seconds = 0.06
+windup_degrees = 5.0
+strike_degrees = 4.0
+
+[sub_resource type="Resource" id="BellCrab"]
+script = ExtResource("9")
+character = ExtResource("14")
+health = 132
+attack = 12
+column = 1
+initial_attack_counter = 4
+repeat_attack_counter = 5
+lunge_width_ratio = 0.38
+lunge_seconds = 0.16
+return_seconds = 0.25
+windup_seconds = 0.28
+windup_degrees = 18.0
+strike_degrees = 14.0
+
+[sub_resource type="Resource" id="EchoSkipper"]
+script = ExtResource("9")
+character = ExtResource("13")
+health = 64
+attack = 5
+column = 0
+initial_attack_counter = 3
+repeat_attack_counter = 4
+lunge_width_ratio = 0.24
+lunge_seconds = 0.08
+return_seconds = 0.13
+windup_seconds = 0.06
+windup_degrees = 5.0
+strike_degrees = 4.0
+
+[sub_resource type="Resource" id="FrostBell"]
+script = ExtResource("7")
+character = ExtResource("18")
+health = 680
+attack = 6
+
+[sub_resource type="Resource" id="Wave1"]
+script = ExtResource("8")
+slots = Array[ExtResource("7")]([SubResource("FirstSkipper")])
+
+[sub_resource type="Resource" id="Wave2"]
+script = ExtResource("8")
+slots = Array[ExtResource("7")]([SubResource("FirstCrab"), SubResource("EchoSkipper")])
+
+[sub_resource type="Resource" id="Wave3"]
+script = ExtResource("8")
+slots = Array[ExtResource("7")]([SubResource("LeadSkipper"), SubResource("BellCrab")])
+
+[sub_resource type="Resource" id="Wave4"]
+script = ExtResource("8")
+slots = Array[ExtResource("7")]([SubResource("LeadSkipper"), SubResource("EchoSkipper"), SubResource("BellCrab")])
+
+[sub_resource type="Resource" id="Wave5"]
+script = ExtResource("8")
+slots = Array[ExtResource("7")]([SubResource("FrostBell")])
+
+[sub_resource type="Resource" id="Draft"]
+script = ExtResource("27")
+card_pool = PackedInt32Array(0, 1, 7, 8, 9, 10, 11, 14, 15)
+
+[sub_resource type="Resource" id="Cave"]
+script = ExtResource("6")
+augments = SubResource("Draft")
+ice_boss_index = 1
+formation_source = ExtResource("19")
+formation_presets = PackedInt32Array(1, 2, 2, 4, 1)
+ice_boss_source = ExtResource("20")
+allow_boss_freeze_at_any_ball_level = true
+wave_clear_heal = 5
+waves = Array[ExtResource("8")]([SubResource("Wave1"), SubResource("Wave2"), SubResource("Wave3"), SubResource("Wave4"), SubResource("Wave5")])
+rendering_settings = ExtResource("21")
+
+[sub_resource type="Resource" id="Gimmick"]
+script = ExtResource("4")
+display_name = "종루의 파수꾼"
+preserve_board_between_enemies = true
+handler_script = ExtResource("5")
+tuning = SubResource("Cave")
+
+[resource]
+script = ExtResource("1")
+level_name = "71. 물에 잠긴 종루"
+image_placeholder = "DROWNED BELFRY"
+battle_background = ExtResource("22")
+battle_background_top = ExtResource("23")
+battle_background_middle = ExtResource("24")
+battle_background_bottom = ExtResource("25")
+show_battle_status_label = false
+show_gimmick_status_labels = false
+recommended_ball_level = 6
+stage_gimmick_icon = ExtResource("26")
+stage_gimmick_name = "교차 타종"
+reward_name = ""
+clear_gold_reward = 0
+player_character = ExtResource("2")
+enemies = Array[ExtResource("3")]([ExtResource("13"), ExtResource("14"), ExtResource("13"), ExtResource("13"), ExtResource("18")])
+is_gimmick_test_level = false
+test_gimmick = SubResource("Gimmick")
+ball_drop_time_limit = -1.0
+merge_push_force = 110.0
+merge_hit_stop_time_scale = 0.18
+merge_hit_stop_duration = 0.2

@@ -4,12 +4,17 @@
 [ext_resource type="Texture2D" uid="uid://b7h561hqtvxvr" path="res://assets/characters/player_idle_handdrawn.png" id="2_sprite"]
 [ext_resource type="Resource" path="res://resources/skills/player_weakness.tres" id="3_skill"]
 [ext_resource type="Texture2D" uid="uid://cjws3che77wmf" path="res://assets/characters/generated/player_cast_handdrawn_v1.png" id="4_cast_sprite"]
+[ext_resource type="Texture2D" path="res://assets/ui/results/characters/player_victory_handdrawn.png" id="5_victory"]
+[ext_resource type="Texture2D" path="res://assets/ui/results/characters/player_defeat_handdrawn.png" id="6_defeat"]
 
 [resource]
 script = ExtResource("1_data")
 display_name = "BLUE"
+uses_pond_cutout = true
 sprite = ExtResource("2_sprite")
 cast_sprite = ExtResource("4_cast_sprite")
+victory_sprite = ExtResource("5_victory")
+defeat_sprite = ExtResource("6_defeat")
 cast_sprite_height_offset = 29.0
 shadow_offset = Vector2(-3, 119)
 attack_power = 0

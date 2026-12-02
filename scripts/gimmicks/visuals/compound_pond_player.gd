@@ -15,8 +15,18 @@ func configure(fighter: Fighter, size_multiplier := 1.0, white_outline := false)
 	var sprite := fighter.character_sprite
 	_saved_self_modulate = sprite.self_modulate
 	var texture := fighter.character_data.sprite
+	if texture == null:
+		resting_bounds = Rect2(sprite.position - fighter.character_data.sprite_size * 0.5, fighter.character_data.sprite_size)
+		return
 	var image := texture.get_image()
-	var used := image.get_used_rect()
+	var used := image.get_used_rect() if image != null else Rect2i(Vector2i.ZERO, Vector2i(texture.get_size()))
+	var pixel_scale := fighter.character_data.sprite_size / texture.get_size()
+	if not fighter.character_data.uses_pond_cutout or image == null:
+		var upper_left := Vector2(used.position) - texture.get_size() * 0.5
+		if sprite.flip_h:
+			upper_left.x = texture.get_width() * 0.5 - used.end.x
+		resting_bounds = Rect2(sprite.position + upper_left * pixel_scale, Vector2(used.size) * pixel_scale)
+		return
 	# The lowest 3% of the old drawing identifies both feet, excluding the tail.
 	var foot_band := Rect2i(used.position.x, used.end.y - maxi(1, roundi(used.size.y * 0.03)),
 		used.size.x, maxi(1, roundi(used.size.y * 0.03)))
@@ -33,7 +43,6 @@ func configure(fighter: Fighter, size_multiplier := 1.0, white_outline := false)
 		source_bounds = rect if source_bounds.size == Vector2.ZERO else source_bounds.merge(rect)
 		if str(part["name"]).begins_with("boot"):
 			boot_bounds = rect if boot_bounds.size == Vector2.ZERO else boot_bounds.merge(rect)
-	var pixel_scale := fighter.character_data.sprite_size / texture.get_size()
 	var ratio := used.size.y * pixel_scale.y / source_bounds.size.y * size_multiplier
 	var old_anchor := sprite.position + (old_foot - texture.get_size() * 0.5) * pixel_scale
 	var new_anchor := Vector2(boot_bounds.get_center().x, boot_bounds.end.y)

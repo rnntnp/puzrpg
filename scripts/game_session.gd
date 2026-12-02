@@ -6,6 +6,7 @@ const DEFAULT_LEVEL_PATH := "res://resources/levels/00_custom_physics_lab.tres"
 const CUSTOM_PHYSICS_LAB_PATH := "res://resources/levels/00_custom_physics_lab.tres"
 const LevelDataClass = preload("res://scripts/level_data.gd")
 const PROGRESS_SAVE_PATH := "user://progress.cfg"
+const OutgameProfile = preload("res://scripts/outgame/profile.gd")
 const DEVELOPMENT_PROGRESS_SCHEMA_VERSION := 2
 const RELEASE_PROGRESS_SCHEMA_VERSION := 3
 const LEVEL_CATALOG: LevelCatalog = preload("res://resources/catalogs/main_level_catalog.tres")
@@ -25,6 +26,8 @@ var last_result_damage_dealt := 0
 var developer_autoplay_enabled := false
 var developer_combo_test_requested := false
 var money := 0
+var profile := OutgameProfile.new()
+var _last_result_scene_id := -1
 
 
 func _ready() -> void:
@@ -35,14 +38,20 @@ func _ready() -> void:
 
 
 func set_battle_result(won: bool, title: String, stats: Dictionary = {}) -> void:
+	var scene := get_tree().current_scene
+	if scene != null:
+		if scene.get_instance_id() == _last_result_scene_id:
+			return
+		_last_result_scene_id = scene.get_instance_id()
 	last_battle_won = won
 	last_result_title = title
 	last_battle_level_path = current_level_path
 	last_result_gold = maxi(0, int(stats.get("gold", 0))) if won else 0
 	last_result_max_combo = maxi(0, int(stats.get("max_combo", 0)))
 	last_result_damage_dealt = maxi(0, int(stats.get("damage_dealt", 0)))
-	if last_result_gold > 0:
-		add_money(last_result_gold)
+	if not profile.record_battle(won, last_result_gold):
+		last_result_gold = 0
+		_last_result_scene_id = -1
 
 
 func get_last_battle_level() -> LevelDataClass:
@@ -127,7 +136,11 @@ func select_level(index: int) -> bool:
 func _load_progress() -> void:
 	var config := ConfigFile.new()
 	var migrated_schema := false
+	var saved_profile: Dictionary = {}
 	if config.load(PROGRESS_SAVE_PATH) == OK:
+		var loaded_profile: Variant = config.get_value("outgame", "profile", {})
+		if loaded_profile is Dictionary:
+			saved_profile = loaded_profile
 		var saved_schema_version := int(config.get_value("progress", "schema_version", 1))
 		money = maxi(0, int(config.get_value("progress", "money", 0)))
 		highest_completed_level_index = clampi(
@@ -155,17 +168,44 @@ func _load_progress() -> void:
 	if not is_level_unlocked(selected_level_index):
 		selected_level_index = mini(highest_completed_level_index + 1, level_paths.size() - 1)
 	current_level_path = level_paths[selected_level_index]
-	if migrated_schema:
+	profile.initialize(saved_profile, get_money, _commit_profile)
+	if migrated_schema or saved_profile != profile.snapshot():
 		_save_progress()
 
 
-func _save_progress() -> void:
+func _save_progress() -> bool:
+	return _write_progress(profile.snapshot(), money)
+
+
+func _write_progress(outgame_state: Dictionary, balance: int) -> bool:
 	var config := ConfigFile.new()
 	config.set_value("progress", "schema_version", _get_progress_schema_version())
 	config.set_value("progress", "highest_completed", highest_completed_level_index)
 	config.set_value("progress", "selected_level", selected_level_index)
-	config.set_value("progress", "money", money)
-	config.save(PROGRESS_SAVE_PATH)
+	config.set_value("progress", "money", balance)
+	config.set_value("outgame", "profile", outgame_state)
+	var temp_path := PROGRESS_SAVE_PATH + ".tmp"
+	var error := config.save(temp_path)
+	if error == OK:
+		error = DirAccess.rename_absolute(
+			ProjectSettings.globalize_path(temp_path),
+			ProjectSettings.globalize_path(PROGRESS_SAVE_PATH)
+		)
+	if error != OK:
+		push_error("원정대 진행 상황을 저장하지 못했습니다: %s" % error_string(error))
+	return error == OK
+
+
+func _commit_profile(next: Dictionary, gold_delta: int) -> bool:
+	var balance := money + gold_delta
+	if balance < 0 or not _write_progress(next, balance):
+		return false
+	money = balance
+	profile.install_snapshot(next)
+	if gold_delta != 0:
+		money_changed.emit(money)
+	profile.changed.emit()
+	return true
 
 
 func _is_release_web_build() -> bool:
@@ -183,18 +223,13 @@ func get_money() -> int:
 func add_money(amount: int) -> void:
 	if amount <= 0:
 		return
-	money += amount
-	_save_progress()
-	money_changed.emit(money)
+	_commit_profile(profile.snapshot(), amount)
 
 
 func spend_money(amount: int) -> bool:
 	if amount < 0 or money < amount:
 		return false
-	money -= amount
-	_save_progress()
-	money_changed.emit(money)
-	return true
+	return amount == 0 or _commit_profile(profile.snapshot(), -amount)
 
 
 func request_combo_test() -> void:

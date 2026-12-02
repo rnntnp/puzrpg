@@ -2,6 +2,7 @@ class_name Battle
 extends Node2D
 
 const LevelDataClass = preload("res://scripts/level_data.gd")
+const OutgameCatalog = preload("res://scripts/outgame/catalog.gd")
 const GameplayDebugSnapshotClass = preload("res://scripts/gameplay_debug_snapshot.gd")
 const EnemyAttackEffect: StatusEffectData = preload("res://resources/effects/enemy_attack_countdown.tres")
 const MergeAttackEffectScene = preload("res://scenes/merge_attack_effect.tscn")
@@ -126,10 +127,15 @@ func _load_level() -> void:
 	if level_data.battle_background != null:
 		background_artwork.texture = level_data.battle_background
 	merge_game.set_background_music(level_data.battle_music)
-	left_fighter.set_character_data(level_data.player_character)
+	var character := OutgameCatalog.battle_character(GameSession.profile.selected_hero(), level_data.player_character)
+	var bonus: Dictionary = GameSession.profile.loadout_bonus()
+	var player_data := character.duplicate() as CharacterData
+	player_data.max_health = level_data.player_character.max_health + int(bonus["hp"])
+	merge_game.player_merge_attack_bonus = int(bonus["attack"])
+	left_fighter.set_character_data(player_data)
 	left_fighter.infinite_health = level_data.is_gimmick_test_level
 	left_bar.health_text_override = "∞" if level_data.is_gimmick_test_level else ""
-	_apply_shadow_visual(left_fighter_shadow, left_fighter, level_data.player_character)
+	_apply_shadow_visual(left_fighter_shadow, left_fighter, player_data)
 	player_skill_controller.configure(
 		self, left_fighter, merge_game, monster_action_controller, player_skill_button
 	)

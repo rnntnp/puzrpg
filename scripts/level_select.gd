@@ -38,6 +38,8 @@ const CLOSED_REWARD_CHEST: Texture2D = preload("res://assets/ui/level_select_cas
 const OPEN_REWARD_CHEST: Texture2D = preload("res://assets/ui/results/open_reward_chest_pond.png")
 
 var viewed_level_index := 0
+var outgame_overlay: Panel
+const OUTGAME_PAGES := {"heroes": "대원", "gear": "장비", "training": "강화", "shop": "상점", "mail": "메일", "missions": "임무", "patrol": "순찰"}
 var merge_loadout_panel: Control
 var pointer_start := Vector2.ZERO
 var pointer_tracking := false
@@ -84,15 +86,26 @@ func _ready() -> void:
 	var loadout_button := Button.new()
 	loadout_button.text = "공 능력 편성"
 	loadout_button.position = Vector2(290, 15)
-	loadout_button.size = Vector2(235, 55)
+	loadout_button.size = Vector2(132, 55)
 	loadout_button.add_theme_font_size_override("font_size", 22)
 	loadout_button.pressed.connect(_open_merge_loadout)
 	add_child(loadout_button)
+	var expedition := Button.new()
+	expedition.text = "원정대"
+	expedition.position = Vector2(426, 15)
+	expedition.size = Vector2(103, 55)
+	expedition.pressed.connect(_open_outgame.bind("heroes"))
+	add_child(expedition)
 	if GameSession.developer_autoplay_enabled:
 		_auto_start_level()
 
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(outgame_overlay):
+		if event.is_action_pressed("ui_cancel"):
+			_close_outgame()
+			get_viewport().set_input_as_handled()
+		return
 	if is_instance_valid(merge_loadout_panel):
 		if event.is_action_pressed("ui_cancel"):
 			_close_merge_loadout()
@@ -408,6 +421,47 @@ func _on_combo_test_button_pressed() -> void:
 	GameSession.developer_autoplay_enabled = false
 	GameSession.request_combo_test()
 	get_tree().change_scene_to_file(battle_scene_path)
+
+
+func _close_outgame() -> void:
+	if is_instance_valid(outgame_overlay):
+		remove_child(outgame_overlay)
+		outgame_overlay.queue_free()
+		outgame_overlay = null
+
+
+func _open_outgame(id: String) -> void:
+	_close_outgame()
+	outgame_overlay = Panel.new()
+	add_child(outgame_overlay)
+	outgame_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var column := VBoxContainer.new()
+	outgame_overlay.add_child(column)
+	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var bar := HBoxContainer.new()
+	column.add_child(bar)
+	for key: String in OUTGAME_PAGES:
+		var tab := Button.new()
+		tab.text = OUTGAME_PAGES[key]
+		tab.disabled = key == id
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.custom_minimum_size.y = 58
+		tab.pressed.connect(_open_outgame.bind(key))
+		bar.add_child(tab)
+	var back := Button.new()
+	back.text = "전투 준비"
+	back.pressed.connect(_close_outgame)
+	bar.add_child(back)
+	var page: Control
+	if id in ["heroes", "training", "gear"]:
+		var roster := preload("res://scripts/outgame/roster_page.gd").new()
+		roster.page_requested.connect(_open_outgame)
+		page = roster
+	else:
+		page = preload("res://scripts/outgame/services_page.gd").new()
+	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(page)
+	page.call("setup", id)
 
 
 func _show_all_levels() -> void:

@@ -3,6 +3,8 @@ extends Node2D
 
 # Optional, level-owned hooks; ordinary drop levels keep their existing behavior.
 var player_merge_damage_modifier := Callable()
+## Flat loadout damage per player merge, captured at stage entry.
+var player_merge_attack_bonus := 0
 var player_merge_attack_collector := Callable()
 var player_drop_companion := Callable()
 var random_drop_minimum := 0
@@ -1140,8 +1142,10 @@ func _on_merge_requested(first, second) -> void:
 		player_merge_registered.emit(earned_points, level)
 	merge_registered.emit(level, at, attack_combo_count, source_ids, involved_cursed)
 	var merge_damage := _calculate_merge_damage(earned_points, attack_combo_count)
-	if not is_external_merge and player_merge_damage_modifier.is_valid():
-		merge_damage = maxi(0, int(player_merge_damage_modifier.call(merge_damage, level)))
+	if not is_external_merge:
+		merge_damage += player_merge_attack_bonus
+		if player_merge_damage_modifier.is_valid():
+			merge_damage = maxi(0, int(player_merge_damage_modifier.call(merge_damage, level)))
 	_spawn_merge_burst(at, merged_ball_data, attack_combo_count, is_external_merge, merge_damage)
 	if not is_external_merge and attack_combo_count >= 2:
 		_show_combo_effect(attack_combo_count, merge_damage)

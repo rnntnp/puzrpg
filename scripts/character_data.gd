@@ -22,6 +22,8 @@ extends Resource
 		emit_changed()
 
 @export_category("캐릭터 표시")
+## Use the animated pond rig in stages that supply it. Other heroes keep their own sprites.
+@export var uses_pond_cutout := false
 @export var sprite: Texture2D:
 	set(value):
 		if sprite == value:
@@ -99,6 +101,11 @@ extends Resource
 			return
 		shadow_offset = value
 		emit_changed()
+
+@export_group("결과 화면")
+@export var victory_sprite: Texture2D
+@export var defeat_sprite: Texture2D
+@export_group("")
 
 @export_category("전투 능력치")
 @export_range(1, 99999, 1) var max_health: int = 100:

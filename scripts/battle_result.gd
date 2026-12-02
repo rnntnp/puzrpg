@@ -1,6 +1,8 @@
 class_name BattleResult
 extends Control
 
+const OutgameCatalog = preload("res://scripts/outgame/catalog.gd")
+
 @export_file("*.tscn") var level_select_scene_path := "res://scenes/level_select.tscn"
 @export_file("*.tscn") var battle_scene_path := "res://scenes/main.tscn"
 
@@ -41,8 +43,12 @@ func _ready() -> void:
 
 
 func _apply_result_state(battle_won: bool) -> void:
-	var level = GameSession.get_last_battle_level()
+	var level := GameSession.get_last_battle_level()
 	if level != null:
+		var character := OutgameCatalog.battle_character(GameSession.profile.selected_hero(), level.player_character)
+		if character != null:
+			var pose := character.victory_sprite if battle_won else character.defeat_sprite
+			character_sprite.texture = pose if pose != null else character.sprite
 		var has_layered_background: bool = (
 			level.battle_background_top != null
 			and level.battle_background_middle != null
@@ -64,7 +70,6 @@ func _apply_result_state(battle_won: bool) -> void:
 	defeat_top_gradient_effect.visible = not battle_won
 	reward_panel.visible = battle_won
 	retry_button.visible = not battle_won
-	character_sprite.texture = preload("res://assets/ui/results/characters/player_victory_handdrawn.png") if battle_won else preload("res://assets/ui/results/characters/player_defeat_handdrawn.png")
 	_play_character_motion(battle_won)
 	result_label.text = "스테이지 클리어!" if battle_won else "도전 실패"
 	result_label.modulate = Color("#0b3766")

@@ -40,6 +40,7 @@ const PlaytestTimingRecorderClass = preload("res://scripts/playtest_timing_recor
 
 var level_data: LevelDataClass
 var current_enemy_index := 0
+var reached_wave := 0
 var battle_running := false
 var level_finished := false
 var enemy_drop_count := 0
@@ -137,7 +138,7 @@ func _load_level() -> void:
 	left_bar.health_text_override = "∞" if level_data.is_gimmick_test_level else ""
 	_apply_shadow_visual(left_fighter_shadow, left_fighter, player_data)
 	player_skill_controller.configure(
-		self, left_fighter, merge_game, monster_action_controller, player_skill_button
+		self, left_fighter, merge_game, monster_action_controller, player_skill_button, int(bonus.opening_charge)
 	)
 	_load_enemy(current_enemy_index)
 	merge_game.configure(
@@ -158,6 +159,7 @@ func _load_level() -> void:
 
 
 func _load_enemy(index: int) -> void:
+	reached_wave = maxi(reached_wave, index + 1)
 	var enemy_data = level_data.enemies[index]
 	if level_data.test_gimmick != null:
 		enemy_data = enemy_data.duplicate(true)
@@ -799,6 +801,7 @@ func _on_merge_game_over() -> void:
 func _get_result_stats(won: bool) -> Dictionary:
 	return {
 		"gold": level_data.clear_gold_reward if won and level_data != null else 0,
+		"wave": reached_wave,
 		"max_combo": result_max_combo,
 		"damage_dealt": result_damage_dealt,
 	}

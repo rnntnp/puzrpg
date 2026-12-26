@@ -1,6 +1,10 @@
 class_name LoadingScreen
 extends Control
 
+# Godot 4.7 retains script references when this scene's controller is first
+# compiled by the loader thread. Cache the controller before requesting the scene.
+const _LEVEL_SELECT_CONTROLLER := preload("res://scripts/level_select.gd")
+
 @export_file("*.tscn") var next_scene_path := "res://scenes/level_select.tscn"
 @export_range(0.1, 10.0, 0.1) var display_duration := 1.5
 

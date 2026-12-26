@@ -35,6 +35,14 @@ func _ready() -> void:
 	_apply_result_state(battle_won)
 	level_select_button.pressed.connect(_on_level_select_button_pressed)
 	retry_button.pressed.connect(_on_retry_button_pressed)
+	var level := GameSession.get_last_battle_level()
+	if level != null and not GameSession.developer_autoplay_enabled:
+		for id in GameSession.profile.available_goals(level.enemies.size()):
+			if GameSession.profile.goal_state(GameSession.last_battle_level_path, level.enemies.size(), id) == "ready":
+				var rewards := preload("res://scripts/outgame/page_ui.gd").action(self, "탐사 보상 받기", _open_rewards, true)
+				rewards.position = Vector2(92, 1180)
+				rewards.size = Vector2(536, 72)
+				break
 	if GameSession.developer_autoplay_enabled:
 		level_select_button.disabled = true
 		retry_button.disabled = true
@@ -65,7 +73,8 @@ func _apply_result_state(battle_won: bool) -> void:
 			)
 		else:
 			background.texture = level.battle_background if level.battle_background != null else level.level_select_preview
-		stage_name_label.text = level.level_name
+		stage_name_label.text = "%s\n도달 웨이브 %d / %d" % [level.level_name, GameSession.last_result_wave, level.enemies.size()]
+		stage_name_label.add_theme_font_size_override("font_size", 23)
 	victory_glow_effect.visible = battle_won
 	defeat_top_gradient_effect.visible = not battle_won
 	reward_panel.visible = battle_won
@@ -173,6 +182,11 @@ func _animate_result_button(button: Button, target_scale: Vector2, target_color:
 	tween.tween_property(button, "scale", target_scale, duration)
 	tween.tween_property(button, "self_modulate", target_color, duration)
 	_button_tweens[button_id] = tween
+
+
+func _open_rewards() -> void:
+	GameSession.open_result_rewards = true
+	_on_level_select_button_pressed()
 
 
 func _on_level_select_button_pressed() -> void:

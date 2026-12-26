@@ -6,7 +6,7 @@
 [ext_resource type="Resource" uid="uid://bwjblomuukh5q" path="res://resources/characters/red_fighter.tres" id="4"]
 [ext_resource type="PackedScene" uid="uid://csdbilaagryk1" path="res://scenes/merge_game.tscn" id="5"]
 [ext_resource type="FontFile" uid="uid://op5qpjre8dba" path="res://assets/fonts/nanum_square_round/NanumSquareRoundEB.ttf" id="5_eb6dy"]
-[ext_resource type="PackedScene" uid="uid://dpinp4nk5tmv2" path="res://scenes/status_effect_bar.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://scenes/status_effect_bar.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://scenes/ball_evolution_strip.tscn" id="7"]
 [ext_resource type="Script" uid="uid://dt1r13l2o08vm" path="res://scripts/monster_action_controller.gd" id="8"]
 [ext_resource type="Script" uid="uid://cybyiygyn3sw4" path="res://scripts/ice_skill_controller.gd" id="9"]

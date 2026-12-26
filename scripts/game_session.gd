@@ -20,9 +20,11 @@ var highest_completed_level_index := -1
 var last_battle_won := false
 var last_result_title := ""
 var last_battle_level_path := DEFAULT_LEVEL_PATH
+var last_result_wave := 0
 var last_result_gold := 0
 var last_result_max_combo := 0
 var last_result_damage_dealt := 0
+var open_result_rewards := false
 var developer_autoplay_enabled := false
 var developer_combo_test_requested := false
 var money := 0
@@ -49,7 +51,8 @@ func set_battle_result(won: bool, title: String, stats: Dictionary = {}) -> void
 	last_result_gold = maxi(0, int(stats.get("gold", 0))) if won else 0
 	last_result_max_combo = maxi(0, int(stats.get("max_combo", 0)))
 	last_result_damage_dealt = maxi(0, int(stats.get("damage_dealt", 0)))
-	if not profile.record_battle(won, last_result_gold):
+	last_result_wave = maxi(0, int(stats.get("wave", 0)))
+	if not profile.record_battle(won, last_result_gold, current_level_path, last_result_wave):
 		last_result_gold = 0
 		_last_result_scene_id = -1
 
@@ -137,6 +140,8 @@ func _load_progress() -> void:
 	var config := ConfigFile.new()
 	var migrated_schema := false
 	var saved_profile: Dictionary = {}
+	if not LEVEL_CATALOG.campaign_level_paths.is_empty():
+		selected_level_index = maxi(0, level_paths.find(LEVEL_CATALOG.campaign_level_paths.front()))
 	if config.load(PROGRESS_SAVE_PATH) == OK:
 		var loaded_profile: Variant = config.get_value("outgame", "profile", {})
 		if loaded_profile is Dictionary:
@@ -168,6 +173,13 @@ func _load_progress() -> void:
 	if not is_level_unlocked(selected_level_index):
 		selected_level_index = mini(highest_completed_level_index + 1, level_paths.size() - 1)
 	current_level_path = level_paths[selected_level_index]
+	if not saved_profile.has("legacy_clears"):
+		var legacy: Array[String] = []
+		for i in range(highest_completed_level_index + 1):
+			if is_level_completed(i):
+				legacy.append(level_paths[i])
+		if not legacy.is_empty() or not saved_profile.is_empty():
+			saved_profile.legacy_clears = legacy
 	profile.initialize(saved_profile, get_money, _commit_profile)
 	if migrated_schema or saved_profile != profile.snapshot():
 		_save_progress()

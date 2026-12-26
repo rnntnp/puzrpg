@@ -10,11 +10,7 @@ void vertex() {
 	sprite_modulate = COLOR;
 }
 
-vec4 sample_coverage(sampler2D source, vec2 uv, vec2 dx, vec2 dy) {
-	vec4 a = texture(source, uv - dx - dy);
-	vec4 b = texture(source, uv + dx - dy);
-	vec4 c = texture(source, uv - dx + dy);
-	vec4 d = texture(source, uv + dx + dy);
+vec4 blend_samples(vec4 a, vec4 b, vec4 c, vec4 d) {
 	float alpha = (a.a + b.a + c.a + d.a) * 0.25;
 	vec3 premultiplied = (a.rgb * a.a + b.rgb * b.a + c.rgb * c.a + d.rgb * d.a) * 0.25;
 	return vec4(premultiplied / max(alpha, 0.00001), alpha);
@@ -23,13 +19,18 @@ vec4 sample_coverage(sampler2D source, vec2 uv, vec2 dx, vec2 dy) {
 void fragment() {
 	vec2 dx = dFdx(UV) * 0.25;
 	vec2 dy = dFdy(UV) * 0.25;
-	vec4 source = sample_coverage(TEXTURE, UV, dx, dy);
+	vec4 source = blend_samples(
+		texture(TEXTURE, UV - dx - dy), texture(TEXTURE, UV + dx - dy),
+		texture(TEXTURE, UV - dx + dy), texture(TEXTURE, UV + dx + dy));
 	vec2 step_uv = TEXTURE_PIXEL_SIZE * outline_size;
 	float nearby = 0.0;
 	for (int x = -1; x <= 1; x++) {
 		for (int y = -1; y <= 1; y++) {
 			if (x != 0 || y != 0) {
-				nearby = max(nearby, sample_coverage(TEXTURE, UV + vec2(float(x), float(y)) * step_uv, dx, dy).a);
+				vec2 p = UV + vec2(float(x), float(y)) * step_uv;
+				float coverage = (texture(TEXTURE, p - dx - dy).a + texture(TEXTURE, p + dx - dy).a
+					+ texture(TEXTURE, p - dx + dy).a + texture(TEXTURE, p + dx + dy).a) * 0.25;
+				nearby = max(nearby, coverage);
 			}
 		}
 	}

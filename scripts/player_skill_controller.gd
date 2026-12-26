@@ -50,7 +50,8 @@ func configure(
 	player_fighter: Fighter,
 	game: Node,
 	weakness_controller: Node,
-	button: PlayerSkillButton
+	button: PlayerSkillButton,
+	opening_charge := 0
 ) -> void:
 	cleanup()
 	battle = battle_node
@@ -70,7 +71,7 @@ func configure(
 		skill_button.skill_pressed.connect(_on_skill_pressed)
 	if not skill_button.skill_hover_changed.is_connected(_on_skill_hover_changed):
 		skill_button.skill_hover_changed.connect(_on_skill_hover_changed)
-	gauge_current = 0
+	gauge_current = clampi(opening_charge, 0, skill_data.gauge_max)
 	skill_button.configure(skill_data.icon, skill_data.gauge_max, skill_data.display_name)
 	_update_gauge_ui()
 

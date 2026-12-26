@@ -14,7 +14,7 @@ var center_gain_label: Label
 var base_press_time := 0.08
 var base_release_time := 0.18
 
-func configure(warp_layer: Node2D) -> void:
+func configure(warp_layer: Node2D, show_tools := true) -> void:
 	layer = warp_layer
 	base_press_time = layer.tuning.press_filter_time
 	base_release_time = layer.tuning.release_filter_time
@@ -27,7 +27,8 @@ func configure(warp_layer: Node2D) -> void:
 	viewport.render_target_clear_mode = SubViewport.CLEAR_MODE_ALWAYS
 	viewport.disable_3d = true
 	add_child(viewport)
-	_create_border_toggle()
+	if show_tools:
+		_create_border_toggle()
 
 func _create_border_toggle() -> void:
 	if has_node("CutBorderHUD"): return

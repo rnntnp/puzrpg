@@ -82,6 +82,10 @@ func get_current_level() -> LevelDataClass:
 
 
 func advance_to_next_level() -> bool:
+	# The visible list mixes campaign and standalone runs. A challenge victory
+	# belongs to its exploration record, never to the campaign cursor.
+	if LEVEL_CATALOG.is_test_level_path(current_level_path):
+		return false
 	var current_index := get_current_level_index()
 	highest_completed_level_index = maxi(highest_completed_level_index, current_index)
 	_save_progress()

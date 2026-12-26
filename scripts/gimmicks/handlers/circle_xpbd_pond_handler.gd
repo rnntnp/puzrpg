@@ -18,10 +18,17 @@ func _on_configured() -> void:
 	soft_balls.exaggerate_face_warp = true
 	soft_balls.configure(merge_game, tuning)
 	var occlusion := attach_visual_layer(preload("res://scripts/gimmicks/visuals/pond_ball_occlusion.gd").new())
-	occlusion.configure(soft_balls)
+	var show_tools := _show_pond_tools()
+	occlusion.configure(soft_balls, show_tools)
+	if not show_tools:
+		return
 	var collision_debug := attach_visual_layer(preload("res://scripts/gimmicks/visuals/pond_warp_collision_debug.gd").new())
 	collision_debug.warp_layer = soft_balls
 	collision_debug.configure(merge_game, tuning)
+
+
+func _show_pond_tools() -> bool:
+	return OS.is_debug_build()
 
 
 func _integrate_reflection_with_outline() -> bool:

@@ -38,6 +38,10 @@ const CLOSED_REWARD_CHEST: Texture2D = preload("res://assets/ui/level_select_cas
 const OPEN_REWARD_CHEST: Texture2D = preload("res://assets/ui/results/open_reward_chest_pond.png")
 
 var viewed_level_index := 0
+const ExpeditionMenu = preload("res://scenes/expedition_menu.tscn")
+const ExpeditionRoutes = preload("res://scripts/outgame/expedition_routes.gd")
+var expedition_menu: Control
+var archive_return: Button
 const MainLobby = preload("res://scripts/outgame/main_lobby.gd")
 var outgame_overlay: MainLobby
 var merge_loadout_panel: Control
@@ -72,10 +76,10 @@ func _ready() -> void:
 	reward_icon.resized.connect(_setup_reward_icon_pivot)
 	previous_button.pressed.connect(_show_previous_level)
 	next_button.pressed.connect(_show_next_level)
-	autoplay_button.visible = OS.is_debug_build()
+	autoplay_button.visible = OS.is_debug_build() and "--pond-debug" in OS.get_cmdline_user_args()
 	autoplay_button.text = "개발 자동 플레이 ON" if GameSession.developer_autoplay_enabled else "개발 자동 플레이 OFF"
 	autoplay_button.pressed.connect(_on_autoplay_button_pressed)
-	combo_test_button.visible = OS.is_debug_build()
+	combo_test_button.visible = autoplay_button.visible
 	combo_test_button.pressed.connect(_on_combo_test_button_pressed)
 	GameSession.money_changed.connect(_update_money_display)
 	license_button.pressed.connect(_show_license_overlay)
@@ -98,6 +102,23 @@ func _ready() -> void:
 	expedition.size = Vector2(103, 55)
 	expedition.pressed.connect(_open_outgame)
 	add_child(expedition)
+	if not GameSession.developer_autoplay_enabled and GameSession.level_paths.any(
+		func(path: String) -> bool: return ExpeditionRoutes.ROUTES.has(path)
+	):
+		expedition_menu = ExpeditionMenu.instantiate()
+		add_child(expedition_menu)
+		expedition_menu.depart.connect(_depart_expedition)
+		expedition_menu.manage.connect(_manage_expedition)
+		expedition_menu.archive_requested.connect(_show_archive)
+		archive_return = Button.new()
+		archive_return.name = "ExpeditionHome"
+		archive_return.position = Vector2(66, 126)
+		archive_return.custom_minimum_size = Vector2(134, 64)
+		archive_return.text = "원정으로"
+		preload("res://scripts/ui/expedition_style.gd").button(archive_return, 21)
+		archive_return.pressed.connect(_return_home)
+		add_child(archive_return)
+		archive_return.hide()
 	if GameSession.open_result_rewards:
 		GameSession.open_result_rewards = false
 		var result_index := GameSession.level_paths.find(GameSession.last_battle_level_path)
@@ -105,8 +126,37 @@ func _ready() -> void:
 			_show_level(result_index)
 			_open_outgame()
 			outgame_overlay.show_exploration()
+	elif GameSession.get_meta(&"open_result_lobby", false):
+		GameSession.remove_meta(&"open_result_lobby")
+		_open_outgame()
 	if GameSession.developer_autoplay_enabled:
 		_auto_start_level()
+
+
+func _depart_expedition(index: int) -> void:
+	if index >= 0:
+		viewed_level_index = index
+		_on_start_button_pressed()
+
+
+func _manage_expedition(index: int, rewards: bool) -> void:
+	_show_level(index)
+	_open_outgame()
+	if rewards:
+		outgame_overlay.show_exploration()
+
+
+func _show_archive() -> void:
+	pointer_tracking = false
+	expedition_menu.hide()
+	archive_return.show()
+	_show_level(GameSession.selected_level_index)
+
+
+func _return_home() -> void:
+	pointer_tracking = false
+	archive_return.hide()
+	expedition_menu.show()
 
 
 func _input(event: InputEvent) -> void:
@@ -125,6 +175,13 @@ func _input(event: InputEvent) -> void:
 			_hide_license_overlay()
 			get_viewport().set_input_as_handled()
 		return
+	if is_instance_valid(expedition_menu):
+		if expedition_menu.visible:
+			return
+		if event.is_action_pressed("ui_cancel"):
+			_return_home()
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			_begin_swipe(event.position)
@@ -437,7 +494,10 @@ func _close_outgame() -> void:
 		remove_child(outgame_overlay)
 		outgame_overlay.queue_free()
 		outgame_overlay = null
-		$MainLobbyButton.grab_focus()
+		if is_instance_valid(expedition_menu) and expedition_menu.visible:
+			expedition_menu.choose_level(viewed_level_index)
+		else:
+			$MainLobbyButton.grab_focus()
 
 
 func _open_outgame() -> void:

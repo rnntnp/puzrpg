@@ -18,6 +18,7 @@ var gauge_max := 1
 var skill_ready := false
 var _shake_tween: Tween
 var _last_press_msec := -1000
+var _last_press_is_touch := false
 var _touch_hovered := false
 var _icon_hovered := false
 var _hover_active := false
@@ -113,9 +114,14 @@ func _on_touch_area_gui_input(event: InputEvent) -> void:
 	if not pressed or local_press_position.distance_to(touch_area.size * 0.5) > interaction_radius:
 		return
 	var now := Time.get_ticks_msec()
-	if now - _last_press_msec < 120:
+	var is_touch := event is InputEventScreenTouch
+	# Ignore the emulated mouse twin of a touch (or the reverse). Two real
+	# taps from the same input source are a valid select/cancel sequence.
+	if now - _last_press_msec < 120 and is_touch != _last_press_is_touch:
+		accept_event()
 		return
 	_last_press_msec = now
+	_last_press_is_touch = is_touch
 	accept_event()
 	skill_pressed.emit()
 

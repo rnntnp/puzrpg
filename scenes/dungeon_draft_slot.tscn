@@ -1,0 +1,31 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="FontFile" path="res://assets/fonts/nanum_square_round/NanumSquareRoundEB.ttf" id="1_font"]
+[ext_resource type="Script" path="res://scripts/gimmicks/visuals/draft_pearl.gd" id="2_icon"]
+
+[node name="Equipped" type="PanelContainer"]
+custom_minimum_size = Vector2(0, 38)
+mouse_filter = 2
+
+[node name="Row" type="HBoxContainer" parent="."]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="Icon" type="Control" parent="Row"]
+custom_minimum_size = Vector2(26, 26)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+script = ExtResource("2_icon")
+
+[node name="Name" type="Label" parent="Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.942, 0.993, 1, 1)
+theme_override_fonts/font = ExtResource("1_font")
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 1
+vertical_alignment = 1

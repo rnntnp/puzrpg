@@ -8,6 +8,9 @@ const Card = Augments.Card
 
 var boss_pattern: BossActions.Pattern
 var boss_actions: BossActions
+var expedition: CaveConfig
+var charge_stopped := false
+var retaliation_due := false
 var augments: Augments
 var wave_clear_heal := 0
 var owned: Array[int] = []
@@ -21,11 +24,17 @@ var vulnerability_turns := 0
 var sacrifice_button: Button
 var sacrifice_used := false
 var sacrifice_pending := false
+var run_hud: Control
+
+
+func _show_pond_tools() -> bool:
+	return OS.is_debug_build() and "--pond-debug" in OS.get_cmdline_user_args()
 
 
 func _on_configured() -> void:
 	var source := data.tuning as CaveConfig
 	var config := source.duplicate() as CaveConfig
+	expedition = config
 	var source_formation := source.formation_source.test_gimmick.tuning as FormationConfig
 	config.layouts = []
 	for index in range(config.waves.size()):
@@ -36,12 +45,7 @@ func _on_configured() -> void:
 	augments = config.augments
 	wave_clear_heal = config.wave_clear_heal
 	var bosses := source.ice_boss_source.test_gimmick.tuning as BossConfig
-	boss_pattern = bosses.bosses[config.ice_boss_index]
-	if config.allow_boss_freeze_at_any_ball_level:
-		boss_pattern = boss_pattern.duplicate(true) as BossActions.Pattern
-		boss_pattern.first_freeze.limit_target_levels = false
-		if boss_pattern.second_freeze != null:
-			boss_pattern.second_freeze.limit_target_levels = false
+	boss_pattern = config.make_boss_pattern(bosses.bosses[config.ice_boss_index])
 	data = data.duplicate() as TestGimmickData
 	data.tuning = config
 	super._on_configured()
@@ -61,21 +65,63 @@ func _on_configured() -> void:
 	battle.player_skill_controller.select_skill_target = _apply_targeted_skill
 	for button in formation_visual.layout_buttons:
 		button.get_parent().hide()
+	run_hud = preload("res://scenes/expedition_hud.tscn").instantiate()
+	battle.get_node("UI").add_child(run_hud)
+	run_hud.configure(self)
 
 
 func _on_enemy_changed() -> void:
 	if battle.current_enemy_index > 0:
 		player.heal(wave_clear_heal)
-		offered = augments.offer(owned, _board_saturation())
+		offered = augments.offer(owned, _board_saturation(), _groups_remaining())
 		if not offered.is_empty():
 			choosing = true
 			busy = true
 			merge_game.set_input_enabled(false)
-			draft_visual.show_choices(offered, _card_ranks(), augments, battle.current_enemy_index, formation.waves.size())
+			draft_visual.show_choices(offered, _card_ranks(), augments, battle.current_enemy_index,
+				formation.waves.size(), _draft_hint())
 			owns_pause = not get_tree().paused
 			get_tree().paused = true
 			return
 	_start_wave()
+
+
+func _draft_hint() -> String:
+	# Preview the next formation before it is spawned. Read the same tuning as combat.
+	var index := battle.current_enemy_index
+	if index == formation.waves.size() - 1:
+		if expedition.interrupt_combo > 0:
+			return "보스전  ·  돌진 전에 %d연쇄를 만들면 공격을 막아요" % expedition.interrupt_combo
+		if expedition.heal_per_unbroken_ice > 0:
+			return "보스전  ·  남은 얼음 하나마다 보스 체력 +%d" % expedition.heal_per_unbroken_ice
+		if boss_pattern.second_freeze != null:
+			return "보스전  ·  두 번의 빙결에 대비해 합성을 준비하세요"
+		return "보스전  ·  합성으로 얼음을 깨면 피해를 돌려줘요"
+	var healer: HealerSlot
+	var first_turn := 0
+	var wave := formation.waves[index]
+	for entry in wave.slots:
+		if entry is SpiritSlot:
+			var spirit := entry as SpiritSlot
+			return "다음 전투  ·  냉기 쇠약에 걸리면 받는 피해 +%d%%" % roundi(100.0 * spirit.incoming_damage_bonus)
+		if entry is HealerSlot:
+			healer = entry
+		if entry is MonsterSlot:
+			var turn := (entry as MonsterSlot).initial_attack_counter
+			if first_turn == 0 or turn < first_turn:
+				first_turn = turn
+	if healer != null:
+		return "다음 전투  ·  %d턴 뒤 적이 동료 체력을 %d씩 회복해요" % [healer.initial_attack_counter, healer.heal_amount]
+	if first_turn > 0:
+		return "다음 전투  ·  적 %d마리, 첫 행동까지 %d턴" % [wave.slots.size(), first_turn]
+	return ""
+
+
+func _groups_remaining() -> bool:
+	for index in range(battle.current_enemy_index, formation.waves.size()):
+		if formation.waves[index].slots.size() > 1:
+			return true
+	return false
 
 
 func _start_wave() -> void:
@@ -84,13 +130,15 @@ func _start_wave() -> void:
 	_set_vulnerability(null, 0)
 	pending_lightning = 0
 	layout_index = battle.current_enemy_index
-	# Stage 66 presents its own draft before the formation is spawned.
+	# The expedition already resolved its draft before spawning this formation.
 	var visual := draft_visual
 	draft_visual = null
 	super._on_enemy_changed()
 	draft_visual = visual
 	if layout_index == formation.waves.size() - 1:
+		charge_stopped = false
 		boss_actions = BossActions.new()
+		boss_actions.host_displays_burst_damage = true
 		add_child(boss_actions)
 		boss_actions.intent_changed.connect(_show_boss_intent)
 		boss_actions.configure(self, front[0], boss_pattern, _boss_attack, _boss_backlash,
@@ -226,6 +274,13 @@ func _collect_merge_attack(damage: int, combo: int, points: int, origin: Vector2
 	if choosing or not active or not battle.battle_running or not player.is_alive():
 		return
 	turn_merges += 1
+	# Count the current throw only. Settling the board between throws cannot stop a charge.
+	if (expedition.interrupt_combo > 0 and combo >= expedition.interrupt_combo
+			and merge_game.drop_sequence_active and not charge_stopped
+			and is_instance_valid(boss_actions) and boss_actions.action == BossActions.Action.ATTACK):
+		charge_stopped = true
+		_guard_glow(player, 0.45)
+		_show_boss_intent(BossActions.AttackIntent, boss_actions.counter)
 	if owned.has(Card.LIGHTNING):
 		lightning_hits += 1
 		if lightning_hits >= augments.lightning_hit_interval:
@@ -319,20 +374,35 @@ func _apply_followup_damage() -> void:
 	pending_lightning = 0
 
 
+func _play_attack_motion(fighter: Fighter, slot: MonsterSlot) -> void:
+	# A lethal counter can free the attacker's owner before its return tween finishes.
+	# Resolve it after the return but before the next enemy in the same turn acts.
+	retaliation_due = false
+	await super._play_attack_motion(fighter, slot)
+	if retaliation_due and active and battle.battle_running and is_instance_valid(fighter) and fighter.is_alive():
+		retaliation_due = false
+		_retaliate(fighter)
+
+
 func _hit_player(fighter: Fighter) -> void:
+	# A late healing merge during recovery must not cancel a hit that already landed.
 	var previous_hp := player.current_health
 	super._hit_player(fighter)
-	_after_enemy_hit(fighter, previous_hp)
+	if not player.is_alive() and is_instance_valid(run_hud):
+		run_hud.set_cause(fighter.display_name + "의 공격")
+	retaliation_due = player.current_health < previous_hp
 
 
 func _enemy_attack_reduction() -> int:
 	return augments.damage_reduction if owned.has(Card.STONE) else 0
 
 
-func _after_enemy_hit(fighter: Fighter, previous_hp: int) -> void:
-	if not player.is_alive() or player.current_health >= previous_hp or not owned.has(Card.REVENGE_1):
+func _retaliate(fighter: Fighter) -> void:
+	if not player.is_alive() or not owned.has(Card.REVENGE_1):
 		return
-	var targets: Array[Fighter] = front + rear if owned.has(Card.REVENGE_2) else [fighter]
+	var targets: Array[Fighter] = [fighter]
+	if owned.has(Card.REVENGE_2):
+		targets = front + rear
 	_damage_formation(targets, augments.revenge_damage)
 
 
@@ -369,18 +439,92 @@ func _show_boss_intent(intent: StatusEffectData, counter: int) -> void:
 	var fighter := boss_actions.enemy
 	if not is_instance_valid(fighter) or not fighter.is_alive():
 		return
+	if intent != BossActions.AttackIntent:
+		charge_stopped = false
+	elif charge_stopped:
+		# Skip the cancelled strike in the preview, but keep its preparation turns.
+		intent = BossActions.FreezeIntent
+		counter += boss_pattern.turns_before_freeze
 	var kind := ActionIcons.Kind.ATTACK if intent == BossActions.AttackIntent else ActionIcons.Kind.SKILL
 	formation_visual.set_action_preview(fighter, kind, counter, false, 0, true, intent.icon)
 
 
+func get_boss_hint() -> String:
+	if not active or not is_instance_valid(boss_actions) or not is_instance_valid(boss_actions.enemy):
+		return ""
+	if not boss_actions.enemy.is_alive() or not player.is_alive():
+		return ""
+	var turns := boss_actions.counter
+	match boss_actions.action:
+		BossActions.Action.ATTACK:
+			if charge_stopped:
+				return "돌진 차단! · %d턴 뒤 빙결" % (turns + boss_pattern.turns_before_freeze)
+			if turns == 0:
+				return "돌진!" if expedition.interrupt_combo > 0 else "보스 공격!"
+			if expedition.interrupt_combo > 0:
+				return "돌진까지 %d턴 · %d연쇄로 차단" % [turns, expedition.interrupt_combo]
+			return "%d턴 뒤 공격 · 예상 피해 %d" % [turns, _boss_attack_damage()]
+		BossActions.Action.FREEZE:
+			if turns == 0:
+				return "빙결 중 · 합성으로 얼음을 깨세요"
+			if expedition.heal_per_unbroken_ice > 0:
+				return "포자 빙결 · 남으면 %d씩 보스 회복" % expedition.heal_per_unbroken_ice
+			if boss_pattern.second_freeze != null:
+				if boss_actions.second_freeze_pending:
+					return "첫 종 · 최고 단계 방울 빙결"
+				return "둘째 종 · 낮은 단계 방울 빙결"
+			if boss_actions.current_freeze.prefer_highest_level:
+				return "%d턴 뒤 최고 단계 방울 빙결" % turns
+			return "%d턴 뒤 빙결 · 합성으로 깨세요" % turns
+		BossActions.Action.BURST:
+			return _burst_hint(turns)
+	return ""
+
+
+func _burst_hint(turns: int) -> String:
+	var required := 0
+	var unbroken := 0
+	var backlash := 0
+	# Every merge weakens all ice, so the hardest remaining target sets the goal.
+	for charge in boss_actions.frozen_ice:
+		var ball: MergeBall = charge.ball
+		if not is_instance_valid(ball) or not ball.is_ice_frozen or ball.is_queued_for_deletion():
+			continue
+		if ball.ice_durability > 0:
+			required = maxi(required, ball.ice_durability)
+			unbroken += 1
+		else:
+			backlash += charge.backlash_damage
+	if turns == 0:
+		if unbroken > 0:
+			return "얼음 폭발!"
+		return "얼음 역류!" if backlash > 0 else "빙결 없음"
+	if required == 0:
+		if backlash == 0:
+			return "얼음 없음 · 폭발 피해 없음"
+		return "역류! · %d턴 뒤 보스 피해 %d" % [turns, backlash]
+	if expedition.heal_per_unbroken_ice > 0:
+		return "합성 %d회로 보스 회복 +%d 차단" % [required, unbroken * expedition.heal_per_unbroken_ice]
+	return "폭발까지 %d턴 · 합성 %d회로 역류" % [turns, required]
+
+
+func _boss_attack_damage() -> int:
+	var raw := roundi(boss_actions.enemy.attack_power * (1.0 - weaken))
+	return maxi(0, raw - shield - _enemy_attack_reduction())
+
+
 func _boss_attack() -> void:
 	var fighter := boss_actions.enemy
-	var damage := roundi(fighter.attack_power * (1.0 - weaken))
-	var previous_hp := player.current_health
-	fighter.attack_with_damage(player, maxi(0, damage - shield - _enemy_attack_reduction()))
+	var damage := _boss_attack_damage()
 	shield = 0
 	weaken = 0.0
-	_after_enemy_hit(fighter, previous_hp)
+	if charge_stopped:
+		return
+	var previous_hp := player.current_health
+	fighter.attack_with_damage(player, damage)
+	if not player.is_alive() and is_instance_valid(run_hud):
+		run_hud.set_cause("보스 돌진" if expedition.interrupt_combo > 0 else "보스의 공격")
+	_finish_boss_hit(previous_hp)
 
 
 func _boss_burst(hits: Array[int]) -> void:
@@ -389,25 +533,40 @@ func _boss_burst(hits: Array[int]) -> void:
 		if not player.is_alive():
 			break
 		player.take_damage(maxi(0, hit - _enemy_attack_reduction()))
-	_after_enemy_hit(boss_actions.enemy, previous_hp)
+	if not player.is_alive() and is_instance_valid(run_hud):
+		run_hud.set_cause("빙결 폭발")
+	_finish_boss_hit(previous_hp)
+	# A broken spore contributes to the normal backlash and never to this heal.
+	if expedition.heal_per_unbroken_ice <= 0 or hits.is_empty() or not battle.battle_running:
+		return
+	var fighter := boss_actions.enemy
+	if not is_instance_valid(fighter) or not fighter.is_alive():
+		return
+	var recovered := mini(fighter.max_health - fighter.current_health, hits.size() * expedition.heal_per_unbroken_ice)
+	if recovered > 0:
+		fighter.heal(recovered)
+		enemy.heal(recovered)
+		heal_visual.show_recovery(fighter.character_sprite.global_position, recovered, true)
+
+
+func _finish_boss_hit(previous_hp: int) -> void:
+	var applied := previous_hp - player.current_health
+	if applied > 0:
+		turn_attack_visual.show_impact(player, applied, not player.is_alive(), false)
+		_retaliate(boss_actions.enemy)
 
 
 func _boss_backlash(damage: int) -> void:
-	var fighter := boss_actions.enemy
-	if not fighter.is_alive():
-		return
-	var applied := mini(damage, fighter.current_health)
-	if applied <= 0:
-		return
-	fighter.take_damage(applied)
-	if not fighter.is_alive():
-		_on_formation_fighter_defeated(fighter)
-		formation_visual.retire_defeated_fighter(fighter, formation.impact_flash_seconds)
-		front[0] = null
-	enemy.take_damage(applied)
+	if active and battle.battle_running and player.is_alive() and damage > 0:
+		_damage_formation([boss_actions.enemy], damage)
 
 
 func _on_cleanup() -> void:
+	if is_instance_valid(run_hud):
+		run_hud.queue_free()
+	if is_instance_valid(battle) and is_instance_valid(battle.title_label):
+		battle.title_label.show()
+		battle.enemy_progress_label.show()
 	if is_instance_valid(battle) and is_instance_valid(battle.player_skill_controller):
 		battle.player_skill_controller.cancel_skill_target()
 		battle.player_skill_controller.select_skill_target = Callable()

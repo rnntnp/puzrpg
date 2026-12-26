@@ -2,6 +2,8 @@ class_name BattleResult
 extends Control
 
 const OutgameCatalog = preload("res://scripts/outgame/catalog.gd")
+const ExpeditionResult = preload("res://scripts/outgame/expedition_result.gd")
+const EXPEDITION_SCENE = preload("res://scenes/expedition_result.tscn")
 
 @export_file("*.tscn") var level_select_scene_path := "res://scenes/level_select.tscn"
 @export_file("*.tscn") var battle_scene_path := "res://scenes/main.tscn"
@@ -24,19 +26,21 @@ var _button_tweens: Dictionary = {}
 var _pressed_buttons: Dictionary = {}
 var _character_motion_tween: Tween
 var _character_rest_position := Vector2.ZERO
+var _expedition: ExpeditionResult
+var _leaving := false
 
 
 func _ready() -> void:
 	var battle_won := GameSession.last_battle_won
+	var level := GameSession.get_last_battle_level()
 	_character_rest_position = character_sprite.position
 	character_sprite.pivot_offset = character_sprite.size * 0.5
 	_setup_result_button(level_select_button)
 	_setup_result_button(retry_button)
-	_apply_result_state(battle_won)
 	level_select_button.pressed.connect(_on_level_select_button_pressed)
 	retry_button.pressed.connect(_on_retry_button_pressed)
-	var level := GameSession.get_last_battle_level()
-	if level != null and not GameSession.developer_autoplay_enabled:
+	_apply_result_state(battle_won, level)
+	if _expedition == null and level != null and not GameSession.developer_autoplay_enabled:
 		for id in GameSession.profile.available_goals(level.enemies.size()):
 			if GameSession.profile.goal_state(GameSession.last_battle_level_path, level.enemies.size(), id) == "ready":
 				var rewards := preload("res://scripts/outgame/page_ui.gd").action(self, "탐사 보상 받기", _open_rewards, true)
@@ -44,14 +48,12 @@ func _ready() -> void:
 				rewards.size = Vector2(536, 72)
 				break
 	if GameSession.developer_autoplay_enabled:
-		level_select_button.disabled = true
-		retry_button.disabled = true
+		_disable_navigation(true)
 		level_select_button.text = "자동 진행 중..."
 		_auto_continue()
 
 
-func _apply_result_state(battle_won: bool) -> void:
-	var level := GameSession.get_last_battle_level()
+func _apply_result_state(battle_won: bool, level: LevelData) -> void:
 	if level != null:
 		var character := OutgameCatalog.battle_character(GameSession.profile.selected_hero(), level.player_character)
 		if character != null:
@@ -73,6 +75,12 @@ func _apply_result_state(battle_won: bool) -> void:
 			)
 		else:
 			background.texture = level.battle_background if level.battle_background != null else level.level_select_preview
+		if ExpeditionResult.applies_to(level):
+			# The scout currently inherits the base hero's poses, but has a distinct battle sprite.
+			if character != null and character.sprite != level.player_character.sprite:
+				character_sprite.texture = character.sprite
+			_show_expedition(level)
+			return
 		stage_name_label.text = "%s\n도달 웨이브 %d / %d" % [level.level_name, GameSession.last_result_wave, level.enemies.size()]
 		stage_name_label.add_theme_font_size_override("font_size", 23)
 	victory_glow_effect.visible = battle_won
@@ -88,6 +96,18 @@ func _apply_result_state(battle_won: bool) -> void:
 	gold_value.text = _format_number(gold)
 	max_combo_value.text = "×%s" % _format_number(max_combo)
 	damage_value.text = _format_number(damage_dealt)
+
+
+func _show_expedition(level: LevelData) -> void:
+	for item in [$BackgroundWash, victory_glow_effect, defeat_top_gradient_effect, $HeaderFrame,
+			$StageTitleFrame, character_sprite, $StatsPanel, reward_panel]:
+		item.hide()
+	_expedition = EXPEDITION_SCENE.instantiate() as ExpeditionResult
+	add_child(_expedition)
+	move_child(_expedition, level_select_button.get_index())
+	_expedition.configure(level, character_sprite.texture, level_select_button, retry_button, _format_number)
+	_setup_result_button(_expedition.rewards)
+	_expedition.rewards.pressed.connect(_open_rewards)
 
 
 func _play_character_motion(battle_won: bool) -> void:
@@ -185,19 +205,49 @@ func _animate_result_button(button: Button, target_scale: Vector2, target_color:
 
 
 func _open_rewards() -> void:
-	GameSession.open_result_rewards = true
-	_on_level_select_button_pressed()
+	_leave_for(level_select_scene_path, true)
 
 
 func _on_level_select_button_pressed() -> void:
-	level_select_button.disabled = true
-	get_tree().change_scene_to_file(level_select_scene_path)
+	_leave_for(level_select_scene_path)
 
 
 func _on_retry_button_pressed() -> void:
-	retry_button.disabled = true
-	if GameSession.prepare_last_battle_retry():
-		get_tree().change_scene_to_file(battle_scene_path)
+	if _leaving:
+		return
+	if not GameSession.prepare_last_battle_retry():
+		if _expedition != null:
+			_expedition.show_navigation_error()
+		return
+	_leave_for(battle_scene_path)
+
+
+func _disable_navigation(disabled: bool) -> void:
+	level_select_button.disabled = disabled
+	retry_button.disabled = disabled
+	if _expedition != null:
+		_expedition.rewards.disabled = disabled
+
+
+func _leave_for(path: String, rewards := false) -> void:
+	if _leaving:
+		return
+	_leaving = true
+	_disable_navigation(true)
+	if rewards:
+		GameSession.open_result_rewards = true
+	elif _expedition != null and path == level_select_scene_path:
+		GameSession.set_meta(&"open_result_lobby", true)
+	if get_tree().change_scene_to_file(path) != OK:
+		if rewards:
+			GameSession.open_result_rewards = false
+		elif GameSession.has_meta(&"open_result_lobby"):
+			GameSession.remove_meta(&"open_result_lobby")
+		_leaving = false
+		_disable_navigation(false)
+		if _expedition != null:
+			_expedition.show_navigation_error()
+
 
 func _auto_continue() -> void:
 	await get_tree().create_timer(1.0).timeout

@@ -1,0 +1,111 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="FontFile" path="res://assets/fonts/nanum_square_round/NanumSquareRoundEB.ttf" id="1_title"]
+[ext_resource type="FontFile" path="res://assets/fonts/nanum_square_round/NanumSquareRoundB.ttf" id="2_text"]
+
+[node name="Draft" type="CanvasLayer"]
+layer = 45
+
+[node name="Root" type="Control" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Modal" type="ColorRect" parent="Root"]
+visible = false
+process_mode = 2
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.035, 0.067, 0.144, 0.91)
+
+[node name="Sheet" type="Control" parent="Root/Modal"]
+layout_mode = 0
+offset_right = 640.0
+offset_bottom = 944.0
+mouse_filter = 2
+
+[node name="Progress" type="Control" parent="Root/Modal/Sheet"]
+layout_mode = 0
+offset_right = 640.0
+offset_bottom = 40.0
+mouse_filter = 2
+
+[node name="Wave" type="Label" parent="Root/Modal/Sheet"]
+layout_mode = 0
+offset_top = 54.0
+offset_right = 640.0
+offset_bottom = 87.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.53, 0.951, 0.866, 1)
+theme_override_fonts/font = ExtResource("1_title")
+theme_override_font_sizes/font_size = 24
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Title" type="Label" parent="Root/Modal/Sheet"]
+layout_mode = 0
+offset_top = 99.0
+offset_right = 640.0
+offset_bottom = 162.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.954, 0.812, 1)
+theme_override_colors/font_shadow_color = Color(0.018, 0.053, 0.114, 0.92)
+theme_override_constants/shadow_offset_y = 4
+theme_override_fonts/font = ExtResource("1_title")
+theme_override_font_sizes/font_size = 52
+text = "증강 선택"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Hint" type="Label" parent="Root/Modal/Sheet"]
+layout_mode = 0
+offset_top = 174.0
+offset_right = 640.0
+offset_bottom = 210.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.815, 0.886, 0.949, 1)
+theme_override_fonts/font = ExtResource("2_text")
+theme_override_font_sizes/font_size = 23
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Options" type="VBoxContainer" parent="Root/Modal/Sheet"]
+layout_mode = 0
+offset_top = 246.0
+offset_right = 640.0
+offset_bottom = 804.0
+mouse_filter = 2
+theme_override_constants/separation = 18
+alignment = 1
+
+[node name="OwnedTitle" type="Label" parent="Root/Modal/Sheet"]
+layout_mode = 0
+offset_top = 851.0
+offset_right = 640.0
+offset_bottom = 883.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.604, 0.797, 0.873, 1)
+theme_override_fonts/font = ExtResource("1_title")
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Owned" type="Label" parent="Root/Modal/Sheet"]
+layout_mode = 0
+offset_top = 893.0
+offset_right = 640.0
+offset_bottom = 944.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.863, 0.977, 0.977, 1)
+theme_override_fonts/font = ExtResource("2_text")
+theme_override_font_sizes/font_size = 24
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3

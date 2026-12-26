@@ -19,7 +19,8 @@ func _on_configured() -> void:
 	soft_balls.configure(merge_game, tuning)
 	var occlusion := attach_visual_layer(preload("res://scripts/gimmicks/visuals/pond_ball_occlusion.gd").new())
 	var show_tools := _show_pond_tools()
-	occlusion.configure(soft_balls, show_tools)
+	occlusion.allow_tuning_ui = show_tools
+	occlusion.configure(soft_balls)
 	if not show_tools:
 		return
 	var collision_debug := attach_visual_layer(preload("res://scripts/gimmicks/visuals/pond_warp_collision_debug.gd").new())

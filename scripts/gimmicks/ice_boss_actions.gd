@@ -32,6 +32,8 @@ var current_freeze: Freeze
 var normal_attack: Callable
 var backlash_hit: Callable
 var burst_hit: Callable
+## A formation can display post-mitigation damage instead of raw projectile amounts.
+var host_displays_burst_damage := false
 var counterattack_seconds := 0.0
 var action := Action.ATTACK
 var counter := 0
@@ -82,7 +84,10 @@ func _update_intent() -> void:
 
 
 func _can_act() -> bool:
-	return host.active and not host.get("restarting") and battle.battle_running and enemy.is_alive() and player.is_alive()
+	return (is_instance_valid(host) and host.active and not host.get("restarting")
+		and is_instance_valid(battle) and battle.battle_running
+		and is_instance_valid(enemy) and enemy.is_alive()
+		and is_instance_valid(player) and player.is_alive())
 
 
 func cleanup() -> void:
@@ -115,7 +120,8 @@ func _run_boss_action() -> void:
 		Action.FREEZE:
 			enemy.play_cast_animation()
 			await ice.execute_telegraphed()
-			enemy.hide_ice_eye_glow()
+			if is_instance_valid(enemy):
+				enemy.hide_ice_eye_glow()
 			if not _can_act():
 				return
 			if second_freeze_pending:
@@ -132,7 +138,11 @@ func _run_boss_action() -> void:
 			if _can_act():
 				await _burst_remaining_ice()
 			_restore_board()
-			enemy.hide_ice_eye_glow()
+			# A reflected volley can retire the caster before the last impact fades.
+			if is_instance_valid(enemy):
+				enemy.hide_ice_eye_glow()
+			if not _can_act():
+				return
 			action = Action.ATTACK
 			counter = pattern.turns_after_burst
 
@@ -181,6 +191,8 @@ func _burst_remaining_ice() -> void:
 		ball.play_ice_shatter_effect()
 		var effect := Projectile.instantiate() as MergeAttackEffect
 		add_child(effect)
+		if host_displays_burst_damage:
+			effect.damage_label.self_modulate.a = 0.0
 		effect.hit.connect(_record_burst_hit.bind(defused, player_hits, boss_hits, charges.size()))
 		effect.play(ball.global_position, target.character_sprite.global_position,
 			BallCatalog.get_ball(ball.merge_level), damage, 1, color, charge.burst_visual_scale)

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CharacterData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/character_data.gd" id="1"]
+[ext_resource type="Resource" path="res://resources/skills/enhanced_ice.tres" id="2"]
+[ext_resource type="Texture2D" path="res://assets/characters/generated/amber_regent.png" id="3_sprite"]
+
+[resource]
+script = ExtResource("1")
+display_name = "호박벌 기사왕"
+health_bar_color = Color(1, 0.68, 0.16, 1)
+sprite = ExtResource("3_sprite")
+ice_eye_positions = Array[Vector2]([Vector2(-31.8, -20), Vector2(-5.8, -20)])
+sprite_size = Vector2(196, 196)
+sprite_height_offset = -3.0
+shadow_scale = Vector2(2, 1.5)
+max_health = 720
+attack_power = 12
+enemy_attack_drop_interval = 2
+ice_skill = ExtResource("2")

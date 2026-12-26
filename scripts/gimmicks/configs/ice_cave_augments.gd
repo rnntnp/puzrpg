@@ -33,27 +33,27 @@ const PREREQUISITES := {Card.EVOLUTION_2: Card.EVOLUTION_1, Card.EVOLUTION_3: Ca
 
 func card_description(card: int, _rank: int) -> String:
 	match card:
-		Card.STONE: return "적에게 받는 피해가 %d 감소합니다." % damage_reduction
+		Card.STONE: return "적에게 받는 피해가 타격마다 %d 감소합니다." % damage_reduction
 		Card.HEAL: return "방울을 합성할 때마다 HP를 %d 회복합니다." % heal_per_merge
-		Card.SATELLITE: return "투하할 때마다 투하 가능한 가장 낮은 단계의 방울을 하나 더 발사합니다."
+		Card.SATELLITE: return "투하할 때마다 최저 단계 방울이 1개 더 떨어집니다."
 		Card.EVOLUTION_1, Card.EVOLUTION_2, Card.EVOLUTION_3:
 			var removed := card - Card.EVOLUTION_1 + 1
-			return "%d단계 이하 방울을 제거하고, 이후 %d~%d단계 방울을 투하합니다." % [removed, removed + 1, removed + drop_window_size]
-		Card.LIGHTNING: return "합성 공격 %d회마다 번개 피해 %d을 입힙니다." % [lightning_hit_interval, lightning_damage]
-		Card.SHOTGUN: return "적 처치 시 발생하는 샷건 피해가 %s배가 됩니다." % str(shotgun_multiplier)
+			return "%d단계 이하 방울 제거 후 %d~%d단계 방울을 투하합니다." % [removed, removed + 1, removed + drop_window_size]
+		Card.LIGHTNING: return "합성 공격 %d회마다 번개로 추가 피해 %d" % [lightning_hit_interval, lightning_damage]
+		Card.SHOTGUN: return "적 처치 후 남는 피해를 %s배로 늘려 다른 적에게 나눠 쏩니다." % str(shotgun_multiplier)
 		Card.COMBO_2, Card.COMBO_3, Card.COMBO_4:
 			var index := card - Card.COMBO_2
-			return "한 턴 내 %d번째 합성부터 공격 피해가 %d%% 증가합니다." % [index + 2, roundi(combo_bonuses[index] * 100)]
-		Card.BUILDUP: return "미합성 턴마다 다음 합성 공격 피해 +%d%%. 최대 +%d%%." % [roundi(buildup_bonus * 100), roundi(buildup_bonus * max_stacks * 100)]
-		Card.RESOLVE: return "HP가 %d%% 이하일 때 합성 공격 피해 +%d%%." % [roundi(resolve_threshold * 100), roundi(resolve_bonus * 100)]
-		Card.CLEANUP: return "수조에서 가장 큰 방울 %d개를 제거합니다." % cleanup_count
-		Card.REVENGE_1: return "적에게 피해를 입으면 공격한 적에게 피해 %d을 입힙니다." % revenge_damage
-		Card.REVENGE_2: return "적에게 피해를 입으면 모든 적에게 피해 %d을 입힙니다." % revenge_damage
-		Card.SACRIFICE: return "웨이브당 1회 HP %d를 지불해 다음 합성 공격 피해를 %d%% 높입니다." % [sacrifice_hp, roundi(sacrifice_bonus * 100.0)]
+			return "한 턴의 %d번째 합성부터 공격 피해 +%d%%" % [index + 2, roundi(combo_bonuses[index] * 100)]
+		Card.BUILDUP: return "합성 없는 턴마다 다음 합성 피해 +%d%% (최대 +%d%%)" % [roundi(buildup_bonus * 100), roundi(buildup_bonus * max_stacks * 100)]
+		Card.RESOLVE: return "HP가 %d%% 이하이면 합성 피해 +%d%%" % [roundi(resolve_threshold * 100), roundi(resolve_bonus * 100)]
+		Card.CLEANUP: return "지금 한 번, 높은 단계부터 방울 %d개를 제거합니다." % cleanup_count
+		Card.REVENGE_1: return "피해를 입으면 공격한 적에게 반격 피해 %d" % revenge_damage
+		Card.REVENGE_2: return "피해를 입으면 모든 적에게 반격 피해 %d" % revenge_damage
+		Card.SACRIFICE: return "웨이브당 1회, HP %d를 써서 다음 합성 피해 +%d%%" % [sacrifice_hp, roundi(sacrifice_bonus * 100.0)]
 	return ""
 
 
-func offer(owned: Array[int], saturation: float) -> Array[int]:
+func offer(owned: Array[int], saturation: float, groups_remaining := true) -> Array[int]:
 	var base: Array[int] = []
 	var advanced: Array[int] = []
 	var offered: Array[int] = []
@@ -61,6 +61,9 @@ func offer(owned: Array[int], saturation: float) -> Array[int]:
 		if not card_pool.is_empty() and not card_pool.has(card):
 			continue
 		if owned.has(card) or (card == Card.CLEANUP and saturation < cleanup_threshold):
+			continue
+		# Neither extra overkill nor an all-target upgrade helps against a lone boss.
+		if not groups_remaining and (card == Card.SHOTGUN or card == Card.REVENGE_2):
 			continue
 		if not PREREQUISITES.has(card):
 			base.append(card)

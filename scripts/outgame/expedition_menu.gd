@@ -144,7 +144,7 @@ func _choose(index: int) -> void:
 	if _bob != null:
 		_bob.kill()
 	$Boss.position.y = 236.0
-	$Boss.modulate.a = 0
+	$Boss.modulate.a = 0.92
 	_bob = create_tween()
 	_bob.tween_property($Boss, "modulate:a", 1.0, 0.18)
 	_bob.parallel().tween_property($Boss, "position:y", 220, 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -157,7 +157,7 @@ func _draw_shade() -> void:
 		$Shade.draw_rect(Rect2(0, i * 5, 720, 5), Color(c, 0.94 * (1.0 - t)))
 		$Shade.draw_rect(Rect2(0, 456 + i * 5, 720, 5), Color(c, t))
 	$Shade.draw_rect(Rect2(0, 696, 720, 584), c)
-	$Shade.draw_set_transform(Vector2(360, 546), 0, Vector2(1, 0.18))
+	$Shade.draw_set_transform(Vector2(360, 542), 0, Vector2(1, 0.16))
 	$Shade.draw_circle(Vector2.ZERO, 136, Color("07102a55"), true, -1, true)
 	$Shade.draw_set_transform(Vector2.ZERO)
 

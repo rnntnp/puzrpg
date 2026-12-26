@@ -1,0 +1,65 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="FontFile" path="res://assets/fonts/nanum_square_round/NanumSquareRoundEB.ttf" id="1_title"]
+[ext_resource type="FontFile" path="res://assets/fonts/nanum_square_round/NanumSquareRoundB.ttf" id="2_text"]
+[ext_resource type="Script" path="res://scripts/gimmicks/visuals/draft_pearl.gd" id="3_pearl"]
+[ext_resource type="Script" path="res://scripts/gimmicks/visuals/draft_option.gd" id="4_option"]
+
+[node name="Option" type="Button"]
+custom_minimum_size = Vector2(640, 174)
+offset_right = 640.0
+offset_bottom = 174.0
+pivot_offset = Vector2(320, 87)
+mouse_default_cursor_shape = 2
+action_mode = 1
+script = ExtResource("4_option")
+
+[node name="Pearl" type="Control" parent="."]
+layout_mode = 0
+offset_left = 21.0
+offset_top = 37.0
+offset_right = 121.0
+offset_bottom = 137.0
+mouse_filter = 2
+script = ExtResource("3_pearl")
+
+[node name="Heading" type="Label" parent="."]
+layout_mode = 0
+offset_left = 144.0
+offset_top = 24.0
+offset_right = 405.0
+offset_bottom = 65.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.983, 0.993, 1, 1)
+theme_override_fonts/font = ExtResource("1_title")
+theme_override_font_sizes/font_size = 32
+vertical_alignment = 1
+
+[node name="Tag" type="Label" parent="."]
+layout_mode = 0
+offset_left = 404.0
+offset_top = 26.0
+offset_right = 606.0
+offset_bottom = 63.0
+mouse_filter = 2
+theme_override_fonts/font = ExtResource("1_title")
+theme_override_font_sizes/font_size = 20
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Effect" type="RichTextLabel" parent="."]
+layout_mode = 0
+offset_left = 144.0
+offset_top = 76.0
+offset_right = 610.0
+offset_bottom = 167.0
+mouse_filter = 2
+theme_override_colors/default_color = Color(0.85, 0.911, 0.97, 1)
+theme_override_fonts/normal_font = ExtResource("2_text")
+theme_override_fonts/bold_font = ExtResource("1_title")
+theme_override_font_sizes/normal_font_size = 24
+theme_override_font_sizes/bold_font_size = 24
+theme_override_constants/line_separation = 3
+bbcode_enabled = true
+scroll_active = false
+autowrap_mode = 3

@@ -16,7 +16,7 @@
 [ext_resource type="Resource" path="res://resources/levels/test_ice_boss_experiment.tres" id="20"]
 [ext_resource type="Resource" path="res://resources/visuals/pond_surface_rendering_settings_62.tres" id="21"]
 [ext_resource type="Texture2D" path="res://assets/backgrounds/stage_03_crystal_dungeon_flat_purple.png" id="22"]
-[ext_resource type="Texture2D" path="res://assets/backgrounds/stage_03_crystal_dungeon_flat_purple_top.png" id="23"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/expedition_grove.webp" id="23"]
 [ext_resource type="Texture2D" path="res://assets/backgrounds/stage_03_crystal_dungeon_flat_purple_middle.png" id="24"]
 [ext_resource type="Texture2D" path="res://assets/backgrounds/stage_03_crystal_dungeon_flat_purple_bottom.png" id="25"]
 [ext_resource type="Texture2D" path="res://assets/effects/generated/status_ice_simple.png" id="26"]
@@ -108,12 +108,14 @@ slots = Array[ExtResource("7")]([SubResource("Stag")])
 
 [sub_resource type="Resource" id="Draft"]
 script = ExtResource("27")
-card_pool = PackedInt32Array(1, 2, 6, 7, 8, 9, 10, 11, 13)
+card_pool = PackedInt32Array(1, 2, 6, 7, 8, 9, 10, 11, 12, 13, 16)
 
 [sub_resource type="Resource" id="Cave"]
 script = ExtResource("6")
 augments = SubResource("Draft")
-ice_boss_index = 1
+ice_boss_index = 0
+first_freeze_durabilities = PackedInt32Array(1, 2, 3)
+heal_per_unbroken_ice = 16
 formation_source = ExtResource("19")
 formation_presets = PackedInt32Array(1, 2, 2, 4, 1)
 ice_boss_source = ExtResource("20")

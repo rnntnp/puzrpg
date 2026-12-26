@@ -229,7 +229,7 @@ func _install(material: ShaderMaterial) -> void:
 				if guarded[cursor] == "{": depth += 1
 				elif guarded[cursor] == "}": depth -= 1
 				cursor += 1
-			guarded = guarded.insert(cursor - 1, "\nif (ball_occlusion_enabled && ball_cut_border_enabled) { vec4 cut = ball_cut_border(SCREEN_UV, SCREEN_PIXEL_SIZE, color_complete_band, TEXTURE, UV, dFdx(UV), dFdy(UV)); COLOR.rgb = mix(COLOR.rgb, cut.rgb, cut.a / max(cut.a + COLOR.a * (1.0 - cut.a), 0.0001)); COLOR.a = cut.a + COLOR.a * (1.0 - cut.a); }\n")
+			guarded = guarded.insert(cursor - 1, "\nif (ball_occlusion_enabled && ball_cut_border_enabled) { vec4 cut = ball_cut_border(SCREEN_UV, SCREEN_PIXEL_SIZE, color_complete_band, ball_cut_shell, UV, dFdx(UV), dFdy(UV)); COLOR.rgb = mix(COLOR.rgb, cut.rgb, cut.a / max(cut.a + COLOR.a * (1.0 - cut.a), 0.0001)); COLOR.a = cut.a + COLOR.a * (1.0 - cut.a); }\n")
 		var shader := Shader.new()
 		shader.code = guarded
 		shader_cache[code] = shader
@@ -266,6 +266,8 @@ func _process(_delta: float) -> void:
 		if shell.is_empty(): continue
 		var shell_material: ShaderMaterial = shell.material
 		var shell_node: MeshInstance2D = shell.mesh_node
+		if shell_material.get_shader_parameter("ball_cut_shell") != shell_node.texture:
+			shell_material.set_shader_parameter("ball_cut_shell", shell_node.texture)
 		var pixel_scale := shell_node.get_global_transform_with_canvas().x.length()
 		var color_width: float = shell_material.get_shader_parameter("outline_color_texel_width")
 		var total_width: float = shell_material.get_shader_parameter("outline_total_texel_width")

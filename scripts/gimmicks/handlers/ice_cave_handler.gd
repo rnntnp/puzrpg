@@ -28,7 +28,7 @@ var run_hud: Control
 
 
 func _show_pond_tools() -> bool:
-	return OS.is_debug_build() and "--pond-debug" in OS.get_cmdline_user_args()
+	return LevelCatalog.developer_tools_enabled() and "--pond-debug" in OS.get_cmdline_user_args()
 
 
 func _on_configured() -> void:
@@ -68,6 +68,8 @@ func _on_configured() -> void:
 	run_hud = preload("res://scenes/expedition_hud.tscn").instantiate()
 	battle.get_node("UI").add_child(run_hud)
 	run_hud.configure(self)
+	var feedback := attach_visual_layer(preload("res://scripts/gimmicks/visuals/expedition_feedback.gd").new())
+	feedback.configure(self)
 
 
 func _on_enemy_changed() -> void:
@@ -322,7 +324,10 @@ func _shotgun_multiplier() -> float:
 
 func _select_attack_target(fighter: Fighter) -> void:
 	if battle.player_skill_controller.awaiting_skill_target:
-		battle.player_skill_controller.try_use_skill_on(fighter)
+		if battle.player_skill_controller.try_use_skill_on(fighter):
+			formation_visual.consume_enemy_click()
+			if is_instance_valid(run_hud):
+				run_hud.show_cast(vulnerability_turns)
 		return
 	super._select_attack_target(fighter)
 

@@ -205,6 +205,8 @@ func _animate_result_button(button: Button, target_scale: Vector2, target_color:
 
 
 func _open_rewards() -> void:
+	if _leaving or (_expedition != null and _expedition.collect_if_ready()):
+		return
 	_leave_for(level_select_scene_path, true)
 
 
@@ -236,13 +238,9 @@ func _leave_for(path: String, rewards := false) -> void:
 	_disable_navigation(true)
 	if rewards:
 		GameSession.open_result_rewards = true
-	elif _expedition != null and path == level_select_scene_path:
-		GameSession.set_meta(&"open_result_lobby", true)
 	if get_tree().change_scene_to_file(path) != OK:
 		if rewards:
 			GameSession.open_result_rewards = false
-		elif GameSession.has_meta(&"open_result_lobby"):
-			GameSession.remove_meta(&"open_result_lobby")
 		_leaving = false
 		_disable_navigation(false)
 		if _expedition != null:

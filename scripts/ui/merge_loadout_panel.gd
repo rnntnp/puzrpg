@@ -17,6 +17,10 @@ var status: Label
 var tuning: Resource
 
 func _ready() -> void:
+	if not LevelCatalog.developer_tools_enabled():
+		hide()
+		queue_free()
+		return
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	tuning = load(Store.LEVEL_PATH).test_gimmick.tuning

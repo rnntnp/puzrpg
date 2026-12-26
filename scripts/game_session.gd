@@ -34,7 +34,7 @@ var _last_result_scene_id := -1
 
 func _ready() -> void:
 	level_paths = LEVEL_CATALOG.get_all_level_paths()
-	if _is_release_web_build():
+	if LEVEL_CATALOG.uses_release_catalog():
 		level_paths.erase(CUSTOM_PHYSICS_LAB_PATH)
 	_load_progress()
 
@@ -52,9 +52,17 @@ func set_battle_result(won: bool, title: String, stats: Dictionary = {}) -> void
 	last_result_max_combo = maxi(0, int(stats.get("max_combo", 0)))
 	last_result_damage_dealt = maxi(0, int(stats.get("damage_dealt", 0)))
 	last_result_wave = maxi(0, int(stats.get("wave", 0)))
-	if not profile.record_battle(won, last_result_gold, current_level_path, last_result_wave):
+	var report: Dictionary = get_meta(&"expedition_report", {})
+	var turns := 0
+	var is_expedition: bool = scene != null and report.get("scene") == scene.get_instance_id() and report.get("stage") == current_level_path
+	if is_expedition:
+		report.erase("save_failed")
+		turns = maxi(0, int(report.get("turns", 0)))
+	if not profile.record_battle(won, last_result_gold, current_level_path, last_result_wave, turns, last_result_max_combo):
 		last_result_gold = 0
 		_last_result_scene_id = -1
+		if is_expedition:
+			report["save_failed"] = true
 
 
 func get_last_battle_level() -> LevelDataClass:
@@ -140,6 +148,35 @@ func select_level(index: int) -> bool:
 	return true
 
 
+func _restore_level_index(config: ConfigFile, key: String, schema: int, fallback: int) -> int:
+	var saved_path := str(config.get_value("progress", key + "_path", ""))
+	# Read the index in its original catalog BEFORE clamping. Development
+	# contains an extra lab plus experiment slots between the campaign and runs.
+	var previous := LEVEL_CATALOG.visible_level_paths
+	if schema == RELEASE_PROGRESS_SCHEMA_VERSION:
+		previous = LEVEL_CATALOG.web_release_level_paths
+	var index := int(config.get_value("progress", key, -1))
+	if not saved_path.is_empty():
+		var restored := level_paths.find(saved_path)
+		if restored >= 0:
+			return restored
+		index = previous.find(saved_path)
+	elif index < 0:
+		return fallback
+	elif schema < DEVELOPMENT_PROGRESS_SCHEMA_VERSION:
+		index += 1
+	if index < 0 or index >= previous.size():
+		return fallback
+	var target := level_paths.find(previous[index])
+	if target < 0 and key == "highest_completed":
+		# Keep previously cleared campaign levels when the old cursor pointed
+		# to a development-only test, which is absent from the target catalog.
+		for prior in range(index - 1, -1, -1):
+			if previous[prior] in LEVEL_CATALOG.campaign_level_paths:
+				return level_paths.find(previous[prior])
+	return target if target >= 0 else fallback
+
+
 func _load_progress() -> void:
 	var config := ConfigFile.new()
 	var migrated_schema := false
@@ -152,28 +189,9 @@ func _load_progress() -> void:
 			saved_profile = loaded_profile
 		var saved_schema_version := int(config.get_value("progress", "schema_version", 1))
 		money = maxi(0, int(config.get_value("progress", "money", 0)))
-		highest_completed_level_index = clampi(
-			int(config.get_value("progress", "highest_completed", -1)),
-			-1,
-			level_paths.size() - 1
-		)
-		selected_level_index = clampi(
-			int(config.get_value("progress", "selected_level", 0)),
-			0,
-			level_paths.size() - 1
-		)
-		# Schema 2 inserted the non-numbered physics lab before the old first stage.
-		# Preserve which campaign page and completion boundary an existing save referenced.
-		if _is_release_web_build() and saved_schema_version == DEVELOPMENT_PROGRESS_SCHEMA_VERSION:
-			if highest_completed_level_index >= 0:
-				highest_completed_level_index = maxi(-1, highest_completed_level_index - 1)
-			selected_level_index = maxi(0, selected_level_index - 1)
-			migrated_schema = true
-		elif not _is_release_web_build() and saved_schema_version < DEVELOPMENT_PROGRESS_SCHEMA_VERSION:
-			if highest_completed_level_index >= 0:
-				highest_completed_level_index = mini(highest_completed_level_index + 1, level_paths.size() - 1)
-			selected_level_index = mini(selected_level_index + 1, level_paths.size() - 1)
-			migrated_schema = true
+		highest_completed_level_index = _restore_level_index(config, "highest_completed", saved_schema_version, -1)
+		selected_level_index = _restore_level_index(config, "selected_level", saved_schema_version, selected_level_index)
+		migrated_schema = saved_schema_version != _get_progress_schema_version()
 	if not is_level_unlocked(selected_level_index):
 		selected_level_index = mini(highest_completed_level_index + 1, level_paths.size() - 1)
 	current_level_path = level_paths[selected_level_index]
@@ -198,6 +216,10 @@ func _write_progress(outgame_state: Dictionary, balance: int) -> bool:
 	config.set_value("progress", "schema_version", _get_progress_schema_version())
 	config.set_value("progress", "highest_completed", highest_completed_level_index)
 	config.set_value("progress", "selected_level", selected_level_index)
+	if highest_completed_level_index >= 0 and highest_completed_level_index < level_paths.size():
+		config.set_value("progress", "highest_completed_path", level_paths[highest_completed_level_index])
+	if selected_level_index >= 0 and selected_level_index < level_paths.size():
+		config.set_value("progress", "selected_level_path", level_paths[selected_level_index])
 	config.set_value("progress", "money", balance)
 	config.set_value("outgame", "profile", outgame_state)
 	var temp_path := PROGRESS_SAVE_PATH + ".tmp"
@@ -224,12 +246,8 @@ func _commit_profile(next: Dictionary, gold_delta: int) -> bool:
 	return true
 
 
-func _is_release_web_build() -> bool:
-	return OS.has_feature("release_web")
-
-
 func _get_progress_schema_version() -> int:
-	return RELEASE_PROGRESS_SCHEMA_VERSION if _is_release_web_build() else DEVELOPMENT_PROGRESS_SCHEMA_VERSION
+	return RELEASE_PROGRESS_SCHEMA_VERSION if LEVEL_CATALOG.uses_release_catalog() else DEVELOPMENT_PROGRESS_SCHEMA_VERSION
 
 
 func get_money() -> int:

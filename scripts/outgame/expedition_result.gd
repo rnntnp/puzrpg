@@ -1,5 +1,5 @@
 extends Control
-## Read-only recap. Battle settlement and reward claims remain with GameSession and the lobby.
+## Battle settlement stays in GameSession. The profile owns all reward transactions.
 
 const Catalog = preload("res://scripts/outgame/catalog.gd")
 const Cave = preload("res://scripts/gimmicks/configs/ice_cave_config.gd")
@@ -8,6 +8,7 @@ const Healer = preload("res://scripts/gimmicks/configs/healer_monster_slot.gd")
 const Spirit = preload("res://scripts/gimmicks/configs/ice_spirit_slot.gd")
 const Augments = preload("res://scripts/gimmicks/configs/ice_cave_augments.gd")
 const Pearl = preload("res://scripts/gimmicks/visuals/draft_pearl.gd")
+const Routes = preload("res://scripts/outgame/expedition_routes.gd")
 const CLOSED_CHEST = preload("res://assets/ui/level_select_casual/reward_chest_pond.png")
 const INK := Color("102740")
 const MINT := Color("85f2d8")
@@ -39,6 +40,9 @@ var _wave := 0
 var _headline := ""
 var _plan := ""
 var _inspecting: Button
+var _pending_claim := false
+var _claim_cooldown := 0
+var _chest_pulse: Tween
 
 
 static func applies_to(level: LevelData) -> bool:
@@ -54,7 +58,7 @@ func configure(level: LevelData, portrait: Texture2D, home: Button, retry: Butto
 	_wave = clampi(GameSession.last_result_wave, 0, _total)
 	_home = home
 	_retry = retry
-	_style_button(_home, $Frame/HomeSlot, "메인 로비", Color("efffff"))
+	_style_button(_home, $Frame/HomeSlot, "원정 선택", Color("efffff"))
 	_style_button(_retry, $Frame/RetrySlot, "다시하기", INK)
 	resized.connect(_fit)
 	_fit()
@@ -89,6 +93,11 @@ func configure(level: LevelData, portrait: Texture2D, home: Button, retry: Butto
 	if not _won and not cause.is_empty():
 		_headline = "패배 원인  ·  %s" % cause
 	_plan = _strategy(tuning, cause)
+	if report.get("save_failed", false):
+		_headline = "기록을 저장하지 못했어요"
+		_plan = "저장 공간과 쓰기 권한을 확인하세요.\n이번 기록과 보상은 반영되지 않았어요."
+	elif _won and Routes.ROUTES.has(GameSession.last_battle_level_path):
+		_show_pearls(report)
 	close_details.pressed.connect(_show_plan)
 	_show_plan()
 	_show_build(report.get("cards"), tuning.augments)
@@ -155,6 +164,21 @@ func _show_progress(report: Dictionary) -> void:
 		record.add_theme_color_override("font_color", GOLD)
 	else:
 		record.text = "이전 최고 %d / %d" % [previous, _total]
+
+
+func _show_pearls(report: Dictionary) -> void:
+	var path := GameSession.last_battle_level_path
+	var record: Dictionary = GameSession.profile.snapshot().exploration.get(path, {})
+	var total := Routes.pearls(path, record)
+	var gained := maxi(0, total - int(report.get("pearls", total)))
+	var best := int(record.get("best_turns", 0))
+	_headline = "원정 진주  %d / 3" % total
+	if gained > 0:
+		_headline += "    +%d개 획득!" % gained
+	elif best > 0 and best < int(report.get("previous_turns", 0)):
+		_headline += "    최단 기록 경신!"
+	var pace := int(Routes.ROUTES[path].pace)
+	_plan = Routes.next_target(path, record) + "\n승리  ·  %d연쇄  ·  %d턴 이내" % [Routes.CHAIN_TARGET, pace]
 
 
 func _strategy(tuning: Cave, cause: String) -> String:
@@ -259,6 +283,28 @@ func show_navigation_error() -> void:
 	tip.text = "잠시 후 다시 시도해 주세요."
 
 
+func collect_if_ready() -> bool:
+	if Time.get_ticks_msec() < _claim_cooldown:
+		return true
+	if not _pending_claim:
+		return false
+	_claim_cooldown = Time.get_ticks_msec() + 700
+	if not GameSession.profile.claim_all_ready(GameSession.last_battle_level_path, _total):
+		$Frame/Rewards/Title.text = "저장 실패  ·  다시 시도하세요"
+		return true
+	_pending_claim = false
+	$Frame/Rewards/Title.text = "탐사 보상 수령 완료!"
+	$Frame/Rewards/Title.add_theme_color_override("font_color", MINT)
+	$Frame/Rewards/Action.text = "보상 내역"
+	var chest: TextureRect = $Frame/Rewards/Chest
+	if _chest_pulse:
+		_chest_pulse.kill()
+	var pop := create_tween()
+	pop.tween_property(chest, "scale", Vector2.ONE * 1.22, 0.14).set_trans(Tween.TRANS_QUAD)
+	pop.tween_property(chest, "scale", Vector2.ONE, 0.30).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	return true
+
+
 func _show_rewards() -> void:
 	var pending := 0
 	var gold := 0
@@ -279,17 +325,18 @@ func _show_rewards() -> void:
 	var action: Label = $Frame/Rewards/Action
 	var chest: TextureRect = $Frame/Rewards/Chest
 	if pending > 0:
+		_pending_claim = true
 		for state in ["normal", "pressed", "hover", "disabled"]:
 			rewards.add_theme_stylebox_override(state, reward_ready)
 		title.text = "탐사 보상 %d개 수령 가능" % pending
 		title.add_theme_color_override("font_color", GOLD)
 		detail.text = "골드 %d  ·  정수 %d" % [gold, essence]
-		action.text = "보상 보기"
+		action.text = "모두 받기"
 		action.add_theme_stylebox_override("normal", reward_ready_tag)
 		chest.pivot_offset = chest.size * 0.5
-		var pulse := create_tween().set_loops().set_trans(Tween.TRANS_SINE)
-		pulse.tween_property(chest, "scale", Vector2.ONE * 1.06, 0.68)
-		pulse.tween_property(chest, "scale", Vector2.ONE, 0.82)
+		_chest_pulse = create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+		_chest_pulse.tween_property(chest, "scale", Vector2.ONE * 1.06, 0.68)
+		_chest_pulse.tween_property(chest, "scale", Vector2.ONE, 0.82)
 	elif not next_goal.is_empty():
 		var goal: Dictionary = Catalog.EXPLORE[next_goal]
 		chest.texture = CLOSED_CHEST
@@ -352,7 +399,8 @@ func _animate() -> void:
 	reveal.tween_property(stats, "modulate:a", 1.0, 0.22).from(0.0)
 	reveal.tween_property(hero, "modulate:a", 1.0, 0.2).from(0.0)
 	for item in cards.get_children():
-		reveal.tween_property(item, "modulate:a", 1.0, 0.19).from(0.0).set_delay(0.14 + 0.05 * item.get_index())
+		item.modulate.a = 0.60
+		reveal.tween_property(item, "modulate:a", 1.0, 0.19).set_delay(0.04 * item.get_index())
 	var drift := create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	drift.tween_property(hero, "position:y", hero.position.y - (10 if _won else 4), 1.1)
 	drift.parallel().tween_property(glints, "position:y", glints.position.y - 12, 1.1)

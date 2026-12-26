@@ -29,7 +29,7 @@ func _on_configured() -> void:
 
 
 func _show_pond_tools() -> bool:
-	return OS.is_debug_build()
+	return LevelCatalog.developer_tools_enabled()
 
 
 func _integrate_reflection_with_outline() -> bool:

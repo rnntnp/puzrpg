@@ -91,7 +91,21 @@ func _add_chapter(path: String, index: int) -> void:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	UI.lettering(label, 23, UI.TEXT)
 	tile.add_child(label)
+	tile.draw.connect(_draw_pearls.bind(tile, path))
 	_buttons.append(tile)
+
+
+func _draw_pearls(tile: Button, path: String) -> void:
+	var count := int(tile.get_meta(&"pearls", 0))
+	var accent: Color = Catalog.ROUTES[path].accent
+	for slot in 3:
+		var center := Vector2(19 + slot * 19, 18)
+		var active := slot < count
+		tile.draw_circle(center, 9, Color("071931"), true, -1, true)
+		tile.draw_circle(center, 7, UI.GOLD if active else Color("47647b"), true, -1, true)
+		tile.draw_circle(center, 5, accent if active else Color("18304a"), true, -1, true)
+		if active:
+			tile.draw_circle(center - Vector2(2, 2), 2, Color.WHITE, true, -1, true)
 
 
 func choose_level(level_index: int) -> void:
@@ -108,7 +122,8 @@ func _choose(index: int) -> void:
 	var path := _paths[index]
 	var data: Dictionary = Catalog.ROUTES[path]
 	var level = load(path)
-	var record: Dictionary = GameSession.profile.snapshot().exploration.get(path, {})
+	var history: Dictionary = GameSession.profile.snapshot().exploration
+	var record: Dictionary = history.get(path, {})
 	_accent = data.accent
 	$Region.text = data.title
 	$Weather.text = data.threat
@@ -120,6 +135,8 @@ func _choose(index: int) -> void:
 	$Brand.add_theme_color_override("font_color", _accent)
 	for i in _buttons.size():
 		var tile := _buttons[i]
+		tile.set_meta(&"pearls", Catalog.pearls(_paths[i], history.get(_paths[i], {})))
+		tile.queue_redraw()
 		var ink := Color("224864") if index == i else Color("122942")
 		var rim := _accent if index == i else Color("28435d")
 		tile.add_theme_stylebox_override("normal", UI.panel(ink, rim, 24, 4 if index == i else 2))
@@ -135,11 +152,15 @@ func _choose(index: int) -> void:
 	$Rewards.text = "탐사 보상  ·  %d" % ready if ready > 0 else "탐사 보상"
 	$Rewards.add_theme_color_override("font_color", UI.GOLD if ready > 0 else UI.TEXT)
 	var stage_record := "첫 도전"
+	$Help.text = "방울을 합쳐 공격하고 웨이브마다 증강을 고르세요"
 	if record.get("won", false):
-		stage_record = "정복 완료"
+		stage_record = "진주 %d / 3" % Catalog.pearls(path, record)
+		$Help.text = Catalog.next_target(path, record)
 	elif int(record.get("wave", 0)) > 0:
 		stage_record = "최고 %d웨이브" % int(record.wave)
 	$Progress.text = "%d웨이브    ·    증강 %d회    ·    %s" % [count, count - 1, stage_record]
+	if int(record.get("best_turns", 0)) > 0:
+		$Progress.text = "최단 %d턴    ·    최고 %d연쇄    ·    %s" % [record.best_turns, record.get("best_combo", 0), stage_record]
 	$Frame.queue_redraw()
 	if _bob != null:
 		_bob.kill()
@@ -188,6 +209,13 @@ func _depart() -> void:
 func _on_visibility_changed() -> void:
 	if visible and not _paths.is_empty():
 		_choose(_current)
+
+
+func unlock_after_error() -> void:
+	_locked = false
+	$StartRun.disabled = _paths.is_empty()
+	$Help.text = "원정을 열지 못했어요. 다시 시도해 주세요."
+	$StartRun.grab_focus()
 
 
 func _press(zoom: float) -> void:

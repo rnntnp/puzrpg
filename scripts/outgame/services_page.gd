@@ -95,7 +95,7 @@ func _render() -> void:
 		child.queue_free()
 	if _shop_header != null:
 		_shop_header.visible = _preview.is_empty() and _chest_results.is_empty()
-	if not _preview.is_empty() and OS.is_debug_build():
+	if not _preview.is_empty() and LevelCatalog.developer_tools_enabled():
 		_build_preview()
 		return
 	match _page_id:
@@ -113,6 +113,14 @@ func _render() -> void:
 
 func _build_exploration() -> void:
 	var level := GameSession.get_level_at(stage_index)
+	if level == null:
+		return
+	if level.is_gimmick_test_level:
+		UI.heading(_list, level.level_name + " · 자유 연습")
+		var practice := UI.card(_list)
+		UI.heading(practice, "체력 제한 없이 연습하세요")
+		UI.label(practice, "대원과 적의 체력이 줄지 않아요. 이곳에서는 탐사 보상을 받지 않아요.")
+		return
 	var path := GameSession.level_paths[stage_index]
 	var total := level.enemies.size()
 	UI.heading(_list, level.level_name + " · 탐사 보상")
@@ -129,10 +137,15 @@ func _build_exploration() -> void:
 
 
 func _take_goal(path: String, total: int, id: String) -> void:
+	var level := GameSession.get_level_at(stage_index)
+	if level == null or level.is_gimmick_test_level or GameSession.level_paths[stage_index] != path:
+		return
 	_show_receipt(GameSession.profile.claim_goal(path, total, id), "%s 수령 완료" % _bundle_text(Catalog.EXPLORE[id].reward))
 
 
 func _set_preview(id: String) -> void:
+	if not LevelCatalog.developer_tools_enabled():
+		return
 	_preview = id
 	_receipt.hide()
 	_render()
@@ -150,6 +163,8 @@ func _build_preview() -> void:
 
 
 func _finish_preview() -> void:
+	if not LevelCatalog.developer_tools_enabled():
+		return
 	var id := _preview
 	_preview = ""
 	if id == "test_pack":
@@ -179,13 +194,13 @@ func _build_shop() -> void:
 			UI.action(_list, "장비 지정 구매", reward_item_requested.emit.bind("gear", ""))
 		"currency":
 			_build_deals()
-			var previews := UI.card(_list)
-			UI.heading(previews, "보급 상품 미리보기")
-			var row := HBoxContainer.new()
-			previews.add_child(row)
-			UI.action(row, "월간 보급권", _show_monthly_supply)
-			UI.action(row, "챕터 달성팩", _show_chapter_pack)
-			if OS.is_debug_build():
+			if LevelCatalog.developer_tools_enabled():
+				var previews := UI.card(_list)
+				UI.heading(previews, "보급 상품 미리보기")
+				var row := HBoxContainer.new()
+				previews.add_child(row)
+				UI.action(row, "월간 보급권", _show_monthly_supply)
+				UI.action(row, "챕터 달성팩", _show_chapter_pack)
 				_build_test_pack()
 		"daily", "weekly":
 			UI.label(_list, "매일 0시 수량 갱신" if shop_section == "daily" else "매주 월요일 0시 수량 갱신", 20, UI.MUTED)
@@ -400,15 +415,18 @@ func _claim_mail(mail_id: String) -> void:
 
 
 func _take_once(id: String) -> void:
+	if id == "test_pack" and not LevelCatalog.developer_tools_enabled():
+		return
 	var reward := Catalog.STARTER_PACK if id == "test_pack" else Catalog.NOVICE_REWARD
 	_show_receipt(GameSession.profile.claim_once(id), "%s 지급 완료" % _bundle_text(reward))
 
 
 func _build_missions() -> void:
-	var menu := HBoxContainer.new()
-	_list.add_child(menu)
-	UI.action(menu, "주간 임무", _show_weekly_missions)
-	UI.action(menu, "업적", _show_achievements)
+	if LevelCatalog.developer_tools_enabled():
+		var menu := HBoxContainer.new()
+		_list.add_child(menu)
+		UI.action(menu, "주간 임무", _show_weekly_missions)
+		UI.action(menu, "업적", _show_achievements)
 	var novice := UI.card(_list)
 	UI.heading(novice, "초보 원정")
 	var runs := mini(3, GameSession.profile.finished_runs())
@@ -472,8 +490,8 @@ func _build_patrol() -> void:
 	UI.heading(stock, "모인 보상")
 	_patrol_total = UI.label(stock, "", 26, UI.TEAL)
 	_patrol_button = UI.action(stock, "순찰 보상 받기", _claim_patrol, true)
-	UI.action(stock, "빠른 순찰", _show_quick_patrol)
-	if OS.is_debug_build():
+	if LevelCatalog.developer_tools_enabled():
+		UI.action(stock, "빠른 순찰", _show_quick_patrol)
 		var bonus := GameSession.profile.pending_patrol_bonus()
 		if not bonus.is_empty():
 			UI.action(stock, "모의 광고 · 추가 " + _bundle_text(bonus), _set_preview.bind("patrol_bonus"))
@@ -488,6 +506,8 @@ func _show_quick_patrol() -> void:
 
 
 func _take_bonus() -> void:
+	if not LevelCatalog.developer_tools_enabled():
+		return
 	var reward := GameSession.profile.pending_patrol_bonus()
 	_show_receipt(GameSession.profile.claim_test_patrol_bonus(), "%s 추가 지급" % _bundle_text(reward))
 

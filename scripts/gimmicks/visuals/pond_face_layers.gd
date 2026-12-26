@@ -43,7 +43,15 @@ static func _build_shader(code: String) -> Shader:
 		if code[end] == "{": depth += 1
 		elif code[end] == "}": depth -= 1
 		end += 1
-	code = code.insert(end - 1, "\nCOLOR = pond_face_layer(COLOR, TEXTURE, UV, face_layer_modulate);\n")
+	code = code.insert(end - 1, """
+	if (face_layer_role != 0) {
+		vec2 face_sheet = vec2(textureSize(TEXTURE, 0));
+		vec2 face_uv = (UV * face_sheet - face_atlas_region.xy) / face_atlas_region.zw;
+		vec4 skin_coords = pond_skin_coords(face_uv, face_sheet);
+		COLOR = pond_face_layer(COLOR, face_uv, texture(TEXTURE, skin_coords.xy).rgb,
+			texture(TEXTURE, skin_coords.zw).rgb, face_layer_modulate);
+	}
+""")
 	code = code.insert(opening + 1, "\nvec3 face_layer_modulate = face_layer_tint.rgb;\n")
 	# Fragment COLOR already contains the sampled facial texture. Capture tint
 	# in vertex() instead, or erased eyes/mouth get multiplied back into the skin.

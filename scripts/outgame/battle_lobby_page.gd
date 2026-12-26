@@ -10,6 +10,7 @@ const Dialog = preload("res://scripts/outgame/lobby_dialog.gd")
 const Extras = preload("res://scripts/outgame/lobby_extras.gd")
 const Catalog = preload("res://scripts/outgame/catalog.gd")
 const Challenges = preload("res://scripts/outgame/challenges_page.gd")
+const Routes = preload("res://scripts/outgame/expedition_routes.gd")
 const CHAPTERS_PER_PAGE := 4
 const POND := preload("res://assets/ui/level_select_casual/level_select_pond_background.png")
 const CHEST := preload("res://assets/ui/level_select_casual/reward_chest_pond.png")
@@ -63,7 +64,7 @@ func _ready() -> void:
 	UI.skin_button(chapter)
 	chapter.pressed.connect(_open_chapters.bind(stage_index - stage_index % CHAPTERS_PER_PAGE))
 	center.add_child(chapter)
-	var art: Texture2D = level.level_select_preview
+	var art: Texture2D = level.battle_background_top if Routes.ROUTES.has(GameSession.level_paths[stage_index]) else level.level_select_preview
 	if not art:
 		art = level.battle_background_top if level.battle_background_top else level.battle_background
 	var poster := UI.picture(chapter, art if art else POND, Vector2.ZERO)
@@ -81,7 +82,7 @@ func _ready() -> void:
 	chapter.add_child(ribbon)
 	ribbon.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	ribbon.offset_top = -64
-	var title := UI.label(ribbon, level.level_name, 24, Color.WHITE)
+	var title := UI.label(ribbon, _caption(level), 24, Color.WHITE)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -108,6 +109,8 @@ func _ready() -> void:
 	UI.action(launch, "일일 도전", Challenges.show_daily.bind(self))
 	var unlocked := GameSession.is_level_unlocked(stage_index)
 	var start := UI.action(launch, "전투 시작" if unlocked else "잠긴 챕터", depart_requested.emit, unlocked)
+	if unlocked and level.is_gimmick_test_level:
+		start.text = "연습 시작"
 	start.size_flags_stretch_ratio = 1.6
 	start.custom_minimum_size.y = 80
 	start.disabled = not unlocked
@@ -137,10 +140,23 @@ func _update_patrol() -> void:
 	_patrol.text = "순찰 · 수령 가능" if GameSession.profile.patrol_reward().ticks > 0 else "순찰"
 
 
+func _caption(level: LevelData) -> String:
+	if level.is_gimmick_test_level:
+		return "%s  ·  자유 연습" % level.level_name.get_slice(". ", 1)
+	return Routes.ROUTES.get(level.resource_path, {}).get("title", level.level_name)
+
+
 func _update_badges() -> void:
 	var new_mail := Catalog.MAIL.keys().any(func(id): return not GameSession.profile.mail_claimed(id))
 	_mail.text = "우편함 •" if new_mail else "우편함"
-	var total := GameSession.get_level_at(stage_index).enemies.size()
+	var level := GameSession.get_level_at(stage_index)
+	if level.is_gimmick_test_level:
+		_rewards.text = "연습 · 보상 없음"
+		_rewards.disabled = true
+		_update_patrol()
+		return
+	_rewards.disabled = false
+	var total := level.enemies.size()
 	var ready := 0
 	for id in GameSession.profile.available_goals(total):
 		if GameSession.profile.goal_state(GameSession.level_paths[stage_index], total, id) == "ready":
@@ -158,7 +174,7 @@ func _open_chapters(first: int) -> void:
 		if level == null:
 			continue
 		var unlocked := GameSession.is_level_unlocked(index)
-		var caption := level.level_name
+		var caption := _caption(level)
 		if index == stage_index:
 			caption += " · 선택 중"
 		elif not unlocked:

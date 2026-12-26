@@ -1,3 +1,6 @@
+// MeshInstance2D's shell texture, also bound explicitly so custom shader
+// functions can sample it on renderers without a built-in sampler mapping.
+uniform sampler2D ball_cut_shell : repeat_disable;
 uniform bool ball_cut_border_enabled = false;
 uniform vec4 ball_cut_color : source_color = vec4(0.4, 0.7, 0.9, 0.95);
 uniform float ball_cut_color_width = 1.5;

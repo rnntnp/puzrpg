@@ -419,13 +419,17 @@ func claim_patrol() -> bool:
 	return _commit(next, int(reward.gold))
 
 
-func record_battle(won: bool, gold: int, stage := "", wave := 0) -> bool:
+func record_battle(won: bool, gold: int, stage := "", wave := 0, turns := 0, combo := 0) -> bool:
 	var next := _next_state()
 	next.finished_runs = finished_runs() + 1
 	if not stage.is_empty():
 		var record: Dictionary = next.exploration.get(stage, {})
 		record.wave = maxi(int(record.get("wave", 0)), wave)
 		record.won = won or bool(record.get("won", false))
+		if won and turns > 0:
+			var previous := int(record.get("best_turns", 0))
+			record.best_turns = turns if previous <= 0 else mini(turns, previous)
+			record.best_combo = maxi(combo, int(record.get("best_combo", 0)))
 		next.exploration[stage] = record
 	_record_event(next, "battles")
 	if won:
@@ -461,13 +465,31 @@ func goal_state(stage: String, total: int, id: String) -> String:
 
 
 func claim_goal(stage: String, total: int, id: String) -> bool:
-	if stage.is_empty() or id not in available_goals(total) or goal_state(stage, total, id) != "ready":
+	return _claim_goals(stage, total, [id])
+
+
+func claim_all_ready(stage: String, total: int) -> bool:
+	var pending: Array[String] = []
+	for id in available_goals(total):
+		if goal_state(stage, total, id) == "ready":
+			pending.append(id)
+	return _claim_goals(stage, total, pending)
+
+
+func _claim_goals(stage: String, total: int, ids: Array[String]) -> bool:
+	if stage.is_empty() or ids.is_empty():
 		return false
 	var next := _next_state()
 	var record: Dictionary = next.exploration.get(stage, {})
-	record[id + "_claimed"] = true
+	var gold := 0
+	# Recheck the persisted flags and the pending transaction, then save the
+	# inventory, exploration flags and currency together exactly once.
+	for id in ids:
+		if id not in available_goals(total) or record.get(id + "_claimed", false) or goal_state(stage, total, id) != "ready":
+			return false
+		record[id + "_claimed"] = true
+		gold += _add_reward(next, Catalog.EXPLORE[id].reward)
 	next.exploration[stage] = record
-	var gold := _add_reward(next, Catalog.EXPLORE[id].reward)
 	return _commit(next, gold)
 
 
@@ -485,7 +507,7 @@ func claim_once(id: String) -> bool:
 				return false
 			reward = Catalog.NOVICE_REWARD
 		"test_pack":
-			if not OS.is_debug_build():
+			if not preload("res://scripts/level_catalog.gd").developer_tools_enabled():
 				return false
 			reward = Catalog.STARTER_PACK
 		_:
@@ -501,7 +523,7 @@ func pending_patrol_bonus() -> Dictionary:
 
 
 func claim_test_patrol_bonus() -> bool:
-	if not OS.is_debug_build() or _state.patrol_bonus.is_empty():
+	if not preload("res://scripts/level_catalog.gd").developer_tools_enabled() or _state.patrol_bonus.is_empty():
 		return false
 	var next := _next_state()
 	var gold := _add_reward(next, next.patrol_bonus)

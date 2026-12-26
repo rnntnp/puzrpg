@@ -19,6 +19,7 @@ var target_is_manual := false
 var vulnerable_enemy: Fighter
 var targeted_weakness_turns := 0
 var captured_pointer := -2
+var _click_consumed := false
 var detail_panel: EnemyDetails
 var real_attack_turns := 0
 var reduction_effect: StatusEffectData
@@ -527,8 +528,9 @@ func _input(event: InputEvent) -> void:
 				clicked_enemy = fighter
 		if is_instance_valid(clicked_enemy):
 			captured_pointer = pointer
+			_click_consumed = false
 			enemy_clicked.emit(clicked_enemy)
-			if clicked_enemy != selected_enemy:
+			if not _click_consumed and clicked_enemy != selected_enemy:
 				selected_enemy = clicked_enemy
 				detail_panel.reset_scroll()
 				_refresh_details()
@@ -569,6 +571,13 @@ func _refresh_details() -> void:
 	var panel_width := maxf(EnemyDetails.WIDTH, detail_panel.size.x)
 	detail_panel.position = Vector2((viewport_size.x - panel_width) * 0.5, 440.0)
 	detail_panel.show()
+
+
+# A targeted ability uses the enemy tap as confirmation. Keep swallowing its
+# release, but don't open a second dialog above the aiming area.
+func consume_enemy_click() -> void:
+	_click_consumed = true
+	_close_details()
 
 
 func _close_details() -> void:

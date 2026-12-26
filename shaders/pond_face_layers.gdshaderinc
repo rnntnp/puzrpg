@@ -1,10 +1,17 @@
 uniform int face_layer_role = 0;
 uniform vec4 face_atlas_region = vec4(0.0);
 
-vec4 pond_face_layer(vec4 original, sampler2D source_texture, vec2 uv, vec3 tint) {
+// Keep the sprite's built-in texture in fragment scope. In particular the
+// headless shader compiler cannot map TEXTURE to a user sampler argument.
+vec4 pond_skin_coords(vec2 local_uv, vec2 atlas_size) {
+	float x = clamp(local_uv.x, 0.42, 0.58);
+	vec2 top_uv = (face_atlas_region.xy + vec2(x, 0.38) * face_atlas_region.zw) / atlas_size;
+	vec2 bottom_uv = (face_atlas_region.xy + vec2(x, 0.74) * face_atlas_region.zw) / atlas_size;
+	return vec4(top_uv, bottom_uv);
+}
+
+vec4 pond_face_layer(vec4 original, vec2 local_uv, vec3 skin_top, vec3 skin_bottom, vec3 tint) {
 	if (face_layer_role == 0) { return original; }
-	vec2 atlas_size = vec2(textureSize(source_texture, 0));
-	vec2 local_uv = (uv * atlas_size - face_atlas_region.xy) / face_atlas_region.zw;
 	// Large red/gold atlas cells need a tighter feature region: their cheek
 	// silhouette is closer to the eyes than in the smaller sprites.
 	// Keep the entire small-sprite family safely inside the head contour,
@@ -22,10 +29,7 @@ vec4 pond_face_layer(vec4 original, sampler2D source_texture, vec2 uv, vec3 tint
 	}
 	// Skin samples above and below the features provide a clean head layer.
 	// The residual layer reconstructs the original exactly when poses match.
-	vec2 skin_x = vec2(clamp(local_uv.x, 0.42, 0.58), 0.38);
-	vec2 top_uv = (face_atlas_region.xy + skin_x * face_atlas_region.zw) / atlas_size;
-	vec2 bottom_uv = (face_atlas_region.xy + vec2(skin_x.x, 0.74) * face_atlas_region.zw) / atlas_size;
-	vec3 skin = mix(texture(source_texture, top_uv).rgb, texture(source_texture, bottom_uv).rgb, clamp((local_uv.y - 0.38) / 0.36, 0.0, 1.0));
+	vec3 skin = mix(skin_top, skin_bottom, clamp((local_uv.y - 0.38) / 0.36, 0.0, 1.0));
 	// The existing sprite shader multiplies its sampled texture by fragment
 	// COLOR (which already includes that texture), so match that skin response.
 	skin = skin * skin * tint;

@@ -12,6 +12,7 @@ var _tint := UI.MINT
 var _simulated := false
 var _reaction_at := -1
 var _hp_alert := false
+var _skill_label: Label
 
 
 func configure(handler: Node) -> void:
@@ -24,6 +25,9 @@ func configure(handler: Node) -> void:
 	_tint = info.get("accent", UI.MINT)
 	# This report is ephemeral. Only the existing settlement path writes the save.
 	GameSession.set_meta(&"expedition_report", {
+		"stage": path, "scene": source.battle.get_instance_id(),
+		"pearls": Routes.pearls(path, records.get(path, {})),
+		"previous_turns": int(records.get(path, {}).get("best_turns", 0)),
 		"cards": source.owned, "turns": 0, "cause": "", "best_wave": best, "region": region,
 	})
 	_simulated = source._show_pond_tools()
@@ -45,7 +49,7 @@ func configure(handler: Node) -> void:
 	UI.lettering($Reaction, 27, UI.GOLD, 6)
 	$Route.text = region
 	$Reaction.modulate.a = 0.0
-	$First.text = "같은 방울을 겨냥하고 손을 떼세요"
+	$First.text = "위쪽을 겨냥한 뒤 손을 떼서 쏘세요"
 	$First.add_theme_stylebox_override("normal", UI.panel(Color("102a43eb"), _tint, 30, 2, 4))
 	$First.visible = best == 0 and GameSession.profile.finished_runs() < 2
 	$Tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -53,6 +57,7 @@ func configure(handler: Node) -> void:
 	$Tip.position = Vector2(182, 69)
 	$Tip.size = Vector2(430, 47)
 	if not _simulated:
+		_place_skill()
 		source.sacrifice_button.position = Vector2(452, 12)
 		source.sacrifice_button.custom_minimum_size = Vector2(163, 50)
 		UI.button(source.sacrifice_button, 18, false, 19)
@@ -61,6 +66,40 @@ func configure(handler: Node) -> void:
 	source.merge_game.overflow_triggered.connect(_overflow)
 	_refresh()
 	queue_redraw()
+
+
+func _place_skill() -> void:
+	var button: PlayerSkillButton = source.battle.player_skill_button
+	# Keep the second tap target on the hero while taking the icon off its face.
+	var hero_target := button.touch_area.global_position
+	button.position = Vector2(21, 185)
+	button.touch_area.global_position = hero_target
+	button.hit_button.offset_left = -14
+	button.hit_button.offset_top = -10
+	button.hit_button.offset_right = 14
+	button.hit_button.offset_bottom = 39
+	var plate := Panel.new()
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.position = Vector2(-12, -9)
+	plate.size = Vector2(100, 127)
+	plate.add_theme_stylebox_override("panel", UI.panel(Color("0b223bee"), _tint, 28, 2, 4))
+	button.add_child(plate)
+	button.move_child(plate, 0)
+	_skill_label = Label.new()
+	_skill_label.position = Vector2(-11, 83)
+	_skill_label.size = Vector2(98, 29)
+	_skill_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_skill_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UI.lettering(_skill_label, 19, UI.TEXT)
+	button.add_child(_skill_label)
+	var preview := Label.new()
+	preview.text = "다음"
+	preview.position = Vector2(8, 476)
+	preview.size = Vector2(71, 30)
+	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	preview.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UI.lettering(preview, 19, UI.TEXT, 4)
+	add_child(preview)
 
 
 func _launch() -> void:
@@ -97,6 +136,11 @@ func _merge_feedback() -> void:
 		_react("%d%s" % [combo, suffix], UI.GOLD)
 	elif _turns <= 6 and _wave == 0 and _reaction_at < 0:
 		_react("합성 성공  ·  목표를 공격해요", UI.MINT)
+
+
+func show_cast(turns: int) -> void:
+	_react("취약 적용  ·  %d턴간 집중 공격" % turns, UI.GOLD)
+	_refresh()
 
 
 func _react(message: String, color: Color) -> void:
@@ -140,14 +184,23 @@ func _refresh() -> void:
 		_hp_alert = low
 		queue_redraw()
 	var skill = source.battle.player_skill_controller
+	var button: PlayerSkillButton = source.battle.player_skill_button
+	if is_instance_valid(_skill_label):
+		var ready := button.skill_ready
+		_skill_label.text = ("취소" if skill.awaiting_skill_target else "취약") if ready else "%d/%d" % [button.gauge_current, button.gauge_max]
+		_skill_label.add_theme_color_override("font_color", UI.GOLD if ready else UI.MUTED)
 	var hint: String = source.get_boss_hint()
 	if skill.awaiting_skill_target:
-		hint = "취약을 적용할 적을 누르세요"
+		hint = "적을 선택하세요  ·  스킬을 다시 눌러 취소"
 	elif hint.is_empty():
 		if _turns < 1:
 			hint = "같은 방울 두 개를 합치면 공격!"
+		elif _turns == 1 and wave == 0:
+			hint = "같은 방울이 닿으면 자동으로 합쳐져요"
 		elif _turns < 4 and wave == 0:
 			hint = "검 옆 숫자는 공격까지 남은 턴이에요"
+		elif button.skill_ready and not source.manual_target:
+			hint = "취약을 누른 뒤 공격할 적을 고르세요"
 		elif source.manual_target:
 			hint = "집중 공격 중  ·  다른 적을 눌러 변경"
 		elif wave > 0:

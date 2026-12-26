@@ -53,6 +53,7 @@ var start_button_is_pressed := false
 var boss_silhouette_material: Material
 var boss_preview_material: Material
 var reward_icon_base_position := Vector2.ZERO
+var _departing := false
 
 
 func _ready() -> void:
@@ -76,7 +77,10 @@ func _ready() -> void:
 	reward_icon.resized.connect(_setup_reward_icon_pivot)
 	previous_button.pressed.connect(_show_previous_level)
 	next_button.pressed.connect(_show_next_level)
-	autoplay_button.visible = OS.is_debug_build() and "--pond-debug" in OS.get_cmdline_user_args()
+	var tools_enabled := LevelCatalog.developer_tools_enabled()
+	if not tools_enabled:
+		GameSession.developer_autoplay_enabled = false
+	autoplay_button.visible = tools_enabled and "--pond-debug" in OS.get_cmdline_user_args()
 	autoplay_button.text = "개발 자동 플레이 ON" if GameSession.developer_autoplay_enabled else "개발 자동 플레이 OFF"
 	autoplay_button.pressed.connect(_on_autoplay_button_pressed)
 	combo_test_button.visible = autoplay_button.visible
@@ -87,13 +91,14 @@ func _ready() -> void:
 	_update_money_display(GameSession.get_money())
 	_show_level(viewed_level_index)
 	_play_swipe_hint()
-	var loadout_button := Button.new()
-	loadout_button.text = "공 능력 편성"
-	loadout_button.position = Vector2(290, 15)
-	loadout_button.size = Vector2(132, 55)
-	loadout_button.add_theme_font_size_override("font_size", 22)
-	loadout_button.pressed.connect(_open_merge_loadout)
-	add_child(loadout_button)
+	if tools_enabled:
+		var loadout_button := Button.new()
+		loadout_button.text = "공 능력 편성"
+		loadout_button.position = Vector2(290, 15)
+		loadout_button.size = Vector2(132, 55)
+		loadout_button.add_theme_font_size_override("font_size", 22)
+		loadout_button.pressed.connect(_open_merge_loadout)
+		add_child(loadout_button)
 	var expedition := Button.new()
 	expedition.name = "MainLobbyButton"
 	expedition.text = "메인 로비"
@@ -126,17 +131,18 @@ func _ready() -> void:
 			_show_level(result_index)
 			_open_outgame()
 			outgame_overlay.show_exploration()
-	elif GameSession.get_meta(&"open_result_lobby", false):
-		GameSession.remove_meta(&"open_result_lobby")
-		_open_outgame()
 	if GameSession.developer_autoplay_enabled:
 		_auto_start_level()
 
 
 func _depart_expedition(index: int) -> void:
-	if index >= 0:
-		viewed_level_index = index
-		_on_start_button_pressed()
+	if _departing:
+		return
+	if index < 0 or index >= GameSession.get_level_count():
+		_restore_departure()
+		return
+	viewed_level_index = index
+	_on_start_button_pressed()
 
 
 func _manage_expedition(index: int, rewards: bool) -> void:
@@ -247,6 +253,8 @@ func _show_level(index: int, direction := 0) -> void:
 	_update_level_info(level)
 	var level_completed := GameSession.is_level_completed(index)
 	reward_icon.texture = OPEN_REWARD_CHEST if level_completed else CLOSED_REWARD_CHEST
+	if level.is_gimmick_test_level:
+		reward_icon.texture = level.player_character.sprite if level.player_character != null else level.stage_gimmick_icon
 	reward_icon.scale = Vector2.ONE * OPEN_REWARD_CHEST_SCALE if level_completed else Vector2.ONE
 	reward_icon.position = reward_icon_base_position + OPEN_REWARD_CHEST_OFFSET if level_completed else reward_icon_base_position
 	reward_icon.z_index = OPEN_REWARD_CHEST_Z_INDEX if level_completed else 0
@@ -260,6 +268,8 @@ func _show_level(index: int, direction := 0) -> void:
 	lock_label.text = "🔒\n이전 스테이지를 클리어하세요"
 	start_button.disabled = not unlocked
 	start_button.text = "게임 시작" if unlocked else "잠긴 스테이지"
+	if level.is_gimmick_test_level and unlocked:
+		start_button.text = "연습 시작"
 	if not unlocked:
 		_reset_start_button_visual()
 	previous_button.visible = index > 0
@@ -347,7 +357,7 @@ func _reset_start_button_visual() -> void:
 func _update_level_info(level: LevelData) -> void:
 	gimmick_value.text = level.stage_gimmick_name
 	gimmick_icon.texture = level.stage_gimmick_icon
-	reward_value.text = level.reward_name
+	reward_value.text = "자유 연습 · 보상 없음" if level.is_gimmick_test_level else level.reward_name
 
 
 func _setup_reward_icon_pivot() -> void:
@@ -413,14 +423,26 @@ func _play_swipe_hint() -> void:
 
 
 func _on_start_button_pressed() -> void:
-	if not GameSession.select_level(viewed_level_index):
+	if _departing:
 		return
+	if not GameSession.select_level(viewed_level_index):
+		_restore_departure()
+		return
+	_departing = true
 	start_button.disabled = true
-	get_tree().change_scene_to_file(battle_scene_path)
+	if get_tree().change_scene_to_file(battle_scene_path) != OK:
+		_restore_departure()
+
+
+func _restore_departure() -> void:
+	_departing = false
+	start_button.disabled = not GameSession.is_level_unlocked(viewed_level_index)
+	if is_instance_valid(expedition_menu) and expedition_menu.visible:
+		expedition_menu.unlock_after_error()
 
 
 func _open_merge_loadout() -> void:
-	if is_instance_valid(merge_loadout_panel):
+	if not LevelCatalog.developer_tools_enabled() or is_instance_valid(merge_loadout_panel):
 		return
 	GameSession.developer_autoplay_enabled = false
 	pointer_tracking = false
@@ -464,6 +486,8 @@ func _play_flat_throw_merge_loadout() -> void:
 
 
 func _on_autoplay_button_pressed() -> void:
+	if not LevelCatalog.developer_tools_enabled():
+		return
 	GameSession.developer_autoplay_enabled = not GameSession.developer_autoplay_enabled
 	autoplay_button.text = "개발 자동 플레이 ON" if GameSession.developer_autoplay_enabled else "개발 자동 플레이 OFF"
 	if GameSession.developer_autoplay_enabled and GameSession.is_level_unlocked(viewed_level_index):
@@ -479,6 +503,8 @@ func _auto_start_level() -> void:
 
 
 func _on_combo_test_button_pressed() -> void:
+	if not LevelCatalog.developer_tools_enabled():
+		return
 	if not GameSession.select_level(viewed_level_index):
 		return
 	start_button.disabled = true
@@ -513,6 +539,8 @@ func _open_outgame() -> void:
 	outgame_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _show_all_levels() -> void:
+	if not LevelCatalog.developer_tools_enabled():
+		return
 	var overlay := ColorRect.new()
 	overlay.name = "AllLevelsOverlay"
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

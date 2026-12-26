@@ -7,7 +7,7 @@ extends Resource
 @export_category("Visible Level Select Order")
 @export var visible_level_paths: Array[String] = []
 
-@export_category("Web Release Level Select Order")
+@export_category("Web and Android Release Level Select Order")
 @export var web_release_level_paths: Array[String] = []
 
 @export_category("Hidden Campaign")
@@ -21,8 +21,24 @@ extends Resource
 @export var automated_smoke_level_paths: Array[String] = []
 
 
+static func _is_public_build() -> bool:
+	# Both QA and production exports must agree on the level indices used by saved progress.
+	return OS.has_feature("release_web") or OS.has_feature("release_android")
+
+
+func uses_release_catalog() -> bool:
+	return _is_public_build()
+
+
+static func developer_tools_enabled() -> bool:
+	# A debug APK can still be a public-catalog build.
+	return OS.is_debug_build() and not _is_public_build()
+
+
 func get_all_level_paths() -> Array[String]:
-	if OS.has_feature("release_web") and not web_release_level_paths.is_empty():
+	if uses_release_catalog():
+		if web_release_level_paths.is_empty():
+			return campaign_level_paths.duplicate()
 		return web_release_level_paths.duplicate()
 	if not visible_level_paths.is_empty():
 		return visible_level_paths.duplicate()
